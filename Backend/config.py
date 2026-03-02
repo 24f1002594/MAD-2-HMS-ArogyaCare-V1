@@ -7,4 +7,10 @@ class config:
     SECURITY_PASSWORD_HASH = 'bcrypt'
     SECURITY_PASSWORD_HASH_ROUNDS = 12
 
+    # ── Token-based authentication (Milestone 2) ───────────────────
+    # Flask-Security will accept this header on every protected request.
+    SECURITY_TOKEN_AUTHENTICATION_HEADER = 'Authentication-Token'
+
+    # Disable CSRF for the REST API (Vue SPA uses tokens, not cookies)
     WTF_CSRF_ENABLED = False
+    SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS = True
