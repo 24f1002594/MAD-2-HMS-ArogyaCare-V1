@@ -14,3 +14,8 @@ class config:
     # Disable CSRF for the REST API (Vue SPA uses tokens, not cookies)
     WTF_CSRF_ENABLED = False
     SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS = True
+
+    # ── Flask-Caching (SimpleCache for development) ──────────────────
+    CACHE_TYPE = "SimpleCache"
+    CACHE_DEFAULT_TIMEOUT = 300        # 5 minutes default TTL
+    CACHE_KEY_PREFIX = "hms_cache_"

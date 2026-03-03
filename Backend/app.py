@@ -6,6 +6,7 @@ from flask_security import Security, hash_password
 from config import config
 from database import db
 from user_datastore import user_datastore
+from cache import cache
 
 
 def create_app():
@@ -14,6 +15,7 @@ def create_app():
 
     db.init_app(app)
     Security(app, user_datastore)
+    cache.init_app(app)
 
     api = Api(app)
     return app, api
@@ -101,6 +103,28 @@ api.add_resource(AdminAppointmentListResource,          "/hms/admin/appointments
 api.add_resource(AdminAppointmentListResource,          "/hms/admin/appointment/<int:appointment_id>", endpoint="admin_appointment")
 api.add_resource(AdminPatientTreatmentRecordsResource,  "/hms/admin/patient/<int:patient_id>/treatment_records")
 # ──────────────────────────────────────────────────────────────────
+
+
+# ── Doctor routes ────────────────────────────────────
+from resources.doctor_resources import (
+    DoctorDashboardStatsResource,
+    DoctorAppointmentListResource,
+    DoctorAvailabilityResource,
+    DoctorAvailabilitySlotsResource,
+    TreatmentResource,
+    DoctorPatientListResource,
+    PatientHistoryResource,
+)
+
+api.add_resource(DoctorDashboardStatsResource,      "/hms/doctor_dashboard_stats")
+api.add_resource(DoctorAppointmentListResource,     "/hms/doctor/appointments")
+api.add_resource(DoctorAvailabilityResource,        "/hms/doctor/availability")
+api.add_resource(DoctorAvailabilitySlotsResource,   "/hms/doctor/slots")
+api.add_resource(TreatmentResource,                "/hms/doctor/treatment")
+api.add_resource(DoctorPatientListResource,         "/hms/doctor/patients")
+api.add_resource(PatientHistoryResource,            "/hms/doctor/patient_history/<int:patient_id>")
+# ──────────────────────────────────────────────────────────────────
+
 
 if __name__ == "__main__":
     init_db(app)
