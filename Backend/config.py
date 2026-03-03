@@ -7,7 +7,7 @@ class config:
     SECURITY_PASSWORD_HASH = 'bcrypt'
     SECURITY_PASSWORD_HASH_ROUNDS = 12
 
-    # ── Token-based authentication (Milestone 2) ───────────────────
+    # ── Token-based authentication ───────────────────
     # Flask-Security will accept this header on every protected request.
     SECURITY_TOKEN_AUTHENTICATION_HEADER = 'Authentication-Token'
 
