@@ -31,6 +31,12 @@ const router = createRouter({
     component : () => import('../pages/DoctorDashboard.vue'),
     meta: { requiresAuth: true, role: 'doctor' }
    },
+   {
+    path : '/hms/patient_dashboard/:id',
+    name : 'PatientDashboard:id',
+    component : () => import('../pages/PatientDashboard.vue'),
+    meta: { requiresAuth: true, role: 'patient' }
+   },
   ],
 })
 

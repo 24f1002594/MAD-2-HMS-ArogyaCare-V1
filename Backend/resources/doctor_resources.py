@@ -13,7 +13,7 @@ def get_ist_today():
 
 # Slot definitions per shift
 MORNING_SLOTS = ['09:00', '10:00', '11:00', '12:00']   # 9 AM – 1 PM (1 hr each)
-EVENING_SLOTS = ['18:00', '19:00', '20:00']             # 6 PM – 9 PM (1 hr each)
+EVENING_SLOTS = ['18:00', '19:00', '20:00']            # 6 PM – 9 PM (1 hr each)
 
 VALID_SHIFTS = {'morning', 'evening'}
 

@@ -534,6 +534,164 @@ export const useUserStore = defineStore("user", () => {
     }
   }
 
+  // ── Patient Dashboard Methods ────────────────────────────────────────────
+  async function fetchPatientDashboardStats() {
+    loading.value = true;
+    try {
+      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient_dashboard_stats");
+      return data;
+    } catch (error) {
+      console.error("Error fetching patient dashboard stats:", error);
+      throw error;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function fetchPatientProfile() {
+    try {
+      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient/profile");
+      return data;
+    } catch (error) {
+      console.error("Error fetching patient profile:", error);
+      throw error;
+    }
+  }
+
+  async function updatePatientProfile(profileData) {
+    try {
+      const data = await makeAuthRequest(
+        "http://127.0.0.1:5000/hms/patient/profile",
+        {
+          method: "PUT",
+          body: JSON.stringify(profileData)
+        }
+      );
+      return data;
+    } catch (error) {
+      console.error("Error updating patient profile:", error);
+      throw error;
+    }
+  }
+
+  async function searchDoctors(filters = {}) {
+    try {
+      const params = new URLSearchParams();
+      if (filters.search) params.append('search', filters.search);
+      if (filters.specialization) params.append('specialization', filters.specialization);
+      const url = `http://127.0.0.1:5000/hms/patient/search_doctors${params.toString() ? '?' + params.toString() : ''}`;
+      const data = await makeAuthRequest(url);
+      return data;
+    } catch (error) {
+      console.error("Error searching doctors:", error);
+      throw error;
+    }
+  }
+
+  async function fetchDoctorAvailabilityForPatient(doctorId) {
+    try {
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/patient/doctor_availability/${doctorId}`
+      );
+      return data;
+    } catch (error) {
+      console.error("Error fetching doctor availability:", error);
+      throw error;
+    }
+  }
+
+  async function fetchDoctorAvailableSlots(doctorId, date, shift) {
+    try {
+      const params = new URLSearchParams({ doctor_id: doctorId, date, shift });
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/doctor/slots?${params}`
+      );
+      return data;
+    } catch (error) {
+      console.error("Error fetching available slots:", error);
+      throw error;
+    }
+  }
+
+  async function bookAppointment(appointmentData) {
+    try {
+      const data = await makeAuthRequest(
+        "http://127.0.0.1:5000/hms/patient/appointments",
+        {
+          method: "POST",
+          body: JSON.stringify(appointmentData)
+        }
+      );
+      return data;
+    } catch (error) {
+      console.error("Error booking appointment:", error);
+      throw error;
+    }
+  }
+
+  async function rescheduleAppointment(appointmentId, newDatetime) {
+    try {
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ appointment_datetime: newDatetime })
+        }
+      );
+      return data;
+    } catch (error) {
+      console.error("Error rescheduling appointment:", error);
+      throw error;
+    }
+  }
+
+  async function cancelAppointment(appointmentId) {
+    try {
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`,
+        { method: "DELETE" }
+      );
+      return data;
+    } catch (error) {
+      console.error("Error cancelling appointment:", error);
+      throw error;
+    }
+  }
+
+  async function fetchPatientAppointment(appointmentId) {
+    try {
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`
+      );
+      return data;
+    } catch (error) {
+      console.error("Error fetching appointment:", error);
+      throw error;
+    }
+  }
+
+  async function fetchPatientAppointments(filter = 'upcoming') {
+    try {
+      const data = await makeAuthRequest(
+        `http://127.0.0.1:5000/hms/patient/appointments?filter=${filter}`
+      );
+      return data;
+    } catch (error) {
+      console.error("Error fetching patient appointments:", error);
+      throw error;
+    }
+  }
+
+  async function fetchPatientTreatmentHistory() {
+    try {
+      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient/treatment_history");
+      return data;
+    } catch (error) {
+      console.error("Error fetching treatment history:", error);
+      throw error;
+    }
+  }
+
   return {
     // State
     user,
@@ -585,5 +743,19 @@ export const useUserStore = defineStore("user", () => {
     fetchPatientHistory,
     fetchDoctorAvailability,
     addDoctorAvailability,
+
+    // Patient methods
+    fetchPatientDashboardStats,
+    fetchPatientProfile,
+    updatePatientProfile,
+    searchDoctors,
+    fetchDoctorAvailabilityForPatient,
+    fetchDoctorAvailableSlots,
+    bookAppointment,
+    rescheduleAppointment,
+    cancelAppointment,
+    fetchPatientAppointment,
+    fetchPatientAppointments,
+    fetchPatientTreatmentHistory,
   };
 });

@@ -126,6 +126,27 @@ api.add_resource(PatientHistoryResource,            "/hms/doctor/patient_history
 # ──────────────────────────────────────────────────────────────────
 
 
+# ── Patient routes ───────────────────────────────────
+from resources.patient_resources import (
+    DoctorSearchResource,
+    PatientAppointmentListResource,
+    PatientAppointmentResource,
+    PatientTreatmentHistoryResource,
+    PatientDashboardStatsResource,
+    PatientProfileResource,
+    DoctorAvailabilityViewResource,
+)
+
+api.add_resource(PatientDashboardStatsResource,     "/hms/patient_dashboard_stats")
+api.add_resource(PatientProfileResource,            "/hms/patient/profile")
+api.add_resource(DoctorSearchResource,              "/hms/patient/search_doctors")
+api.add_resource(PatientAppointmentListResource,    "/hms/patient/appointments")
+api.add_resource(PatientAppointmentResource,        "/hms/patient/appointment/<int:id>")
+api.add_resource(PatientTreatmentHistoryResource,   "/hms/patient/treatment_history")
+api.add_resource(DoctorAvailabilityViewResource,    "/hms/patient/doctor_availability/<int:doctor_id>")
+# ──────────────────────────────────────────────────────────────────
+
+
 if __name__ == "__main__":
     init_db(app)
     app.run(debug=True)

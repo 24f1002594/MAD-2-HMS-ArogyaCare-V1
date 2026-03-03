@@ -476,9 +476,9 @@ class AdminPatientSearchResource(Resource):
 
 class AdminAppointmentListResource(Resource):
     """
-    GET    /hms/admin/appointments                   – filtered list
-    PUT    /hms/admin/appointment/<id>               – update status/fields
-    DELETE /hms/admin/appointment/<id>               – cancel appointment
+    GET    /hms/admin/appointments                   - filtered list
+    PUT    /hms/admin/appointment/<id>               - update status/fields
+    DELETE /hms/admin/appointment/<id>               - cancel appointment
     """
 
     @auth_token_required

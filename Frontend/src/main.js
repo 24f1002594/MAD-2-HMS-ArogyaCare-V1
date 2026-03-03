@@ -10,7 +10,7 @@ const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 
-// ✅ Restore user from localStorage BEFORE registering the router
+// Here we Restore user from localStorage BEFORE registering the router
 // so the navigation guard sees isAuthenticated=true on page refresh
 const userStore = useUserStore()
 userStore.loadFromStorage()
