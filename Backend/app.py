@@ -102,6 +102,8 @@ api.add_resource(AdminPatientSearchResource,            "/hms/admin/search_patie
 api.add_resource(AdminAppointmentListResource,          "/hms/admin/appointments")
 api.add_resource(AdminAppointmentListResource,          "/hms/admin/appointment/<int:appointment_id>", endpoint="admin_appointment")
 api.add_resource(AdminPatientTreatmentRecordsResource,  "/hms/admin/patient/<int:patient_id>/treatment_records")
+api.add_resource(DoctorResource,                        "/hms/restore_doctor/<int:doctor_id>",  endpoint="restore_doctor")
+api.add_resource(PatientResource,                       "/hms/restore_patient/<int:patient_id>", endpoint="restore_patient")
 # ──────────────────────────────────────────────────────────────────
 
 
@@ -144,6 +146,13 @@ api.add_resource(PatientAppointmentListResource,    "/hms/patient/appointments")
 api.add_resource(PatientAppointmentResource,        "/hms/patient/appointment/<int:id>")
 api.add_resource(PatientTreatmentHistoryResource,   "/hms/patient/treatment_history")
 api.add_resource(DoctorAvailabilityViewResource,    "/hms/patient/doctor_availability/<int:doctor_id>")
+# ──────────────────────────────────────────────────────────────────
+
+
+# ── Common routes ────────────────────────────────────
+from resources.common_resource import UserProfileResource
+
+api.add_resource(UserProfileResource, "/hms/profile")
 # ──────────────────────────────────────────────────────────────────
 
 
