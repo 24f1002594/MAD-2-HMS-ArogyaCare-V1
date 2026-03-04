@@ -15,7 +15,16 @@ class config:
     WTF_CSRF_ENABLED = False
     SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS = True
 
-    # ── Flask-Caching (SimpleCache) ──────────────────
-    CACHE_TYPE = "SimpleCache"
+    # ── Flask-Mail (MailHog for local development) ────
+    MAIL_SERVER = 'localhost'
+    MAIL_PORT = 1025
+    MAIL_USE_TLS = False
+    MAIL_USERNAME = None
+    MAIL_PASSWORD = None
+    MAIL_DEFAULT_SENDER = ('HMS System', 'hms@localhost')
+
+    # ── Flask-Caching (RedisCache – DB 2) ───────────────
+    CACHE_TYPE = "RedisCache"
+    CACHE_REDIS_URL = "redis://localhost:6379/2"
     CACHE_DEFAULT_TIMEOUT = 300  # 5 minutes default TTL
     CACHE_KEY_PREFIX = "hms_cache_"

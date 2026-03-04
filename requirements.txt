@@ -28,3 +28,18 @@ itsdangerous==2.2.0
 Jinja2==3.1.6
 MarkupSafe==3.0.3
 click==8.3.1
+
+# Celery + Redis
+celery==5.6.2
+redis==6.4.0
+kombu==5.6.2
+amqp==5.3.1
+billiard==4.2.4
+vine==5.1.0
+
+# Flask-Mail (MailHog for local dev)
+Flask-Mail==0.10.0
+
+# Date utilities
+python-dateutil==2.9.0.post0
+pytz==2025.2

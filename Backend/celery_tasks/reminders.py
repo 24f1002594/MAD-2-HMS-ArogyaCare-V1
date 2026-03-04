@@ -1,0 +1,46 @@
+from celery import shared_task
+from celery_tasks.email_template import get_email_template
+from flask_mail import Message
+from models import Appointment
+from datetime import date
+from database import db
+
+
+@shared_task
+def daily_reminders():
+    """Daily Beat job — sends appointment reminders to patients with same-day appointments."""
+    from app import mail
+    today = date.today()
+
+    # Filter appointments whose datetime falls on today
+    appts = Appointment.query.filter(
+        db.func.date(Appointment.appointment_datetime) == today,
+        Appointment.status == 'scheduled'
+    ).all()
+
+    sent = 0
+    for appt in appts:
+        if not (appt.patient and appt.patient.user and appt.doctor):
+            continue
+
+        patient_email = appt.patient.user.email
+        patient_name = appt.patient.name
+        doctor_name = appt.doctor.name
+        appt_time = appt.appointment_datetime.strftime("%I:%M %p") if appt.appointment_datetime else "N/A"
+
+        content = f"""
+            <p>Hi {patient_name},</p>
+            <p>This is a reminder that you have an appointment today with <strong>Dr. {doctor_name}</strong> at <strong>{appt_time}</strong>.</p>
+            <p>Please arrive 10 minutes early to complete any necessary paperwork.</p>
+        """
+        html = get_email_template("Appointment Reminder", content)
+
+        msg = Message(
+            subject=f"Appointment Reminder - {today.strftime('%d %b %Y')}",
+            recipients=[patient_email]
+        )
+        msg.html = html
+        mail.send(msg)
+        sent += 1
+
+    return f"Sent {sent} reminders for {today}"

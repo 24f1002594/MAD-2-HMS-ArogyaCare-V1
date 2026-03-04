@@ -7,6 +7,7 @@ from flask_security import auth_token_required, current_user, roles_required
 from database import db
 from models import Appointment, Doctor, Patient, Treatment, User
 from user_datastore import user_datastore
+from celery_tasks.email import doctor_login as send_doctor_login_email
 
 
 def get_ist_now():
@@ -101,6 +102,11 @@ class DoctorListResource(Resource):
         )
         db.session.add(new_doctor)
         db.session.commit()
+
+        try:
+            send_doctor_login_email.delay(new_doctor.id, "doctor123")
+        except Exception as e:
+            print(f"Warning: Could not queue login email for doctor {new_doctor.id}: {e}")
 
         return make_response(jsonify({"message": "Doctor added successfully!"}), 201)
 

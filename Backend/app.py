@@ -2,11 +2,15 @@ from flask import Flask
 from flask_cors import CORS
 from flask_restful import Api
 from flask_security import Security, hash_password
+from flask_mail import Mail
 
 from config import config
 from database import db
 from user_datastore import user_datastore
+from celery_utils import celery_init_app
 from cache import cache
+
+mail = Mail()
 
 
 def create_app():
@@ -14,10 +18,12 @@ def create_app():
     app.config.from_object(config)
 
     db.init_app(app)
-    Security(app, user_datastore)
+    mail.init_app(app)
     cache.init_app(app)
+    Security(app, user_datastore)
 
     api = Api(app)
+    celery_init_app(app)
     return app, api
 
 
@@ -53,6 +59,7 @@ def init_db(app):
         print("Database and default users created.")
 
 app, api = create_app()
+celery = app.extensions["celery"]
 
 # Allow requests from the Vue dev-server
 CORS(app, origins=["http://localhost:5173"])
@@ -137,6 +144,8 @@ from resources.patient_resources import (
     PatientDashboardStatsResource,
     PatientProfileResource,
     DoctorAvailabilityViewResource,
+    PatientExportHistoryResource,
+    PatientExportTaskStatusResource,
 )
 
 api.add_resource(PatientDashboardStatsResource,     "/hms/patient_dashboard_stats")
@@ -146,6 +155,8 @@ api.add_resource(PatientAppointmentListResource,    "/hms/patient/appointments")
 api.add_resource(PatientAppointmentResource,        "/hms/patient/appointment/<int:id>")
 api.add_resource(PatientTreatmentHistoryResource,   "/hms/patient/treatment_history")
 api.add_resource(DoctorAvailabilityViewResource,    "/hms/patient/doctor_availability/<int:doctor_id>")
+api.add_resource(PatientExportHistoryResource,      "/hms/patient/export_history")
+api.add_resource(PatientExportTaskStatusResource,   "/hms/patient/export_status/<string:task_id>")
 # ──────────────────────────────────────────────────────────────────
 
 

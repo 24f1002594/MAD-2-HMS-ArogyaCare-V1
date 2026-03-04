@@ -12,6 +12,9 @@ from models import (
 )
 from datetime import datetime, timedelta
 from cache import cache
+from celery_tasks.email import booking_confirmation, booking_cancellation
+from celery_tasks.reports import patient_history_export
+from celery.result import AsyncResult
 import hashlib
 import json
 
@@ -202,6 +205,7 @@ class PatientAppointmentListResource(Resource):
 
             # Invalidate availability cache for this doctor
             cache.delete(f"doctor_avail_{doctor_id}")
+            booking_confirmation.delay(appointment.id)
 
             return {
                 "message": "Appointment booked successfully",
@@ -320,6 +324,7 @@ class PatientAppointmentResource(Resource):
 
             # Invalidate availability cache so patients see freed slot
             cache.delete(f"doctor_avail_{appointment.doctor_id}")
+            booking_cancellation.delay(appointment.id)
             return {"message": "Appointment cancelled successfully"}, 200
         except Exception as e:
             db.session.rollback()
@@ -591,3 +596,65 @@ class DoctorAvailabilityViewResource(Resource):
             return jsonify(result)
         except Exception as e:
             return {"message": f"Error fetching availability: {str(e)}"}, 500
+
+
+class PatientExportHistoryResource(Resource):
+    """Trigger async CSV export of patient's treatment history"""
+
+    @auth_token_required
+    @roles_required("patient")
+    def post(self):
+        """Enqueue a Celery task that generates and emails the CSV export"""
+        try:
+            patient = Patient.query.filter_by(user_id=current_user.id).first()
+            if not patient:
+                return {"message": "Patient profile not found"}, 404
+
+            task = patient_history_export.delay(patient.id)
+
+            return {
+                "message": "Export started! You will receive an email with the CSV once it is ready.",
+                "task_id": task.id
+            }, 202
+        except Exception as e:
+            return {"message": f"Error starting export: {str(e)}"}, 500
+
+
+class PatientExportTaskStatusResource(Resource):
+    """Poll status of a CSV export Celery task"""
+
+    @auth_token_required
+    @roles_required("patient")
+    def get(self, task_id):
+        """Return current state of the export task"""
+        try:
+            result = AsyncResult(task_id)
+            state = result.state
+
+            if state == 'PENDING':
+                return {
+                    "status": "pending",
+                    "message": "Your export is queued and will be processed shortly."
+                }, 200
+            elif state == 'STARTED':
+                return {
+                    "status": "processing",
+                    "message": "Generating your CSV export..."
+                }, 200
+            elif state == 'SUCCESS':
+                return {
+                    "status": "completed",
+                    "message": "Export complete! Check your email for the CSV attachment."
+                }, 200
+            elif state == 'FAILURE':
+                return {
+                    "status": "failed",
+                    "message": "Export failed. Please try again."
+                }, 200
+            else:
+                return {
+                    "status": state.lower(),
+                    "message": "Processing..."
+                }, 200
+        except Exception as e:
+            return {"message": f"Error checking task status: {str(e)}"}, 500
