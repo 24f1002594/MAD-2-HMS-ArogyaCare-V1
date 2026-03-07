@@ -52,7 +52,7 @@ def init_db(app):
                 email="admin@aarogyacare.in",
                 password=hash_password("admin123"),
                 user_type="admin",
-                roles=[admin_role, doctor_role, patient_role],
+                roles=[admin_role],
             )
 
         db.session.commit()
@@ -61,8 +61,14 @@ def init_db(app):
 app, api = create_app()
 celery = app.extensions["celery"]
 
-# Allow requests from the Vue dev-server
-CORS(app, origins=["http://localhost:5173"])
+# Allow requests from the Vue dev-server (both localhost and 127.0.0.1 variants)
+CORS(
+    app,
+    origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authentication-Token", "Authorization"],
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
 
 
 # ── Auth routes ──────────────────────────────────────
@@ -72,6 +78,7 @@ from resources.auth import (
     RegisterUser,
     CheckUsernameAvailability,
     CheckEmailAvailability,
+    VerifyTokenResource,
 )
 
 api.add_resource(LoginUser,                 "/hms/login")
@@ -79,6 +86,7 @@ api.add_resource(LogoutUser,                "/hms/logout")
 api.add_resource(RegisterUser,              "/hms/register")
 api.add_resource(CheckUsernameAvailability, "/hms/CheckUsernameAvailability")
 api.add_resource(CheckEmailAvailability,    "/hms/CheckEmailAvailability")
+api.add_resource(VerifyTokenResource,       "/hms/me")
 # ──────────────────────────────────────────────────────────────────
 
 

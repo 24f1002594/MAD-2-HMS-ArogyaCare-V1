@@ -3,7 +3,8 @@ import re
 from flask import request, jsonify, make_response
 from flask_restful import Resource
 from flask_security import (
-    auth_token_required,
+    auth_required,
+    current_user,
     hash_password,
     utils,
     verify_password,
@@ -34,6 +35,9 @@ class LoginUser(Resource):
         if not verify_password(password, user.password):
             return make_response(jsonify({"message": "Invalid Password!"}), 401)
 
+        if not user.active:
+            return make_response(jsonify({"message": "Your account has been blacklisted. Please contact the administrator."}), 403)
+
         auth_token = user.get_auth_token()
 
         result = {
@@ -53,12 +57,25 @@ class LoginUser(Resource):
 
 
 class LogoutUser(Resource):
-    @auth_token_required
+    @auth_required("token")
     def post(self):
         utils.logout_user()
         result = {"message": "Logout successful!"}
 
         return make_response(jsonify(result), 200)
+
+
+class VerifyTokenResource(Resource):
+    """GET /hms/me — validates token & active status.
+    Flask-Security rejects inactive users at @auth_required, returning 401.
+    """
+    @auth_required("token")
+    def get(self):
+        return make_response(jsonify({
+            "valid": True,
+            "user_type": current_user.user_type,
+            "active": current_user.active,
+        }), 200)
 
 
 class RegisterUser(Resource):

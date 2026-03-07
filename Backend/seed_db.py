@@ -6,6 +6,7 @@ from app import app
 from database import db
 from models import Doctor, Patient, DoctorAvailability
 from user_datastore import user_datastore
+from flask_security import hash_password
 from datetime import date, timedelta
 
 # ──────────────────────────────────────────────────────────────────
@@ -131,7 +132,7 @@ def create_admin():
         user_datastore.create_user(
             username='Admin',
             email='admin@aarogyacare.in',
-            password='admin123',
+            password=hash_password('admin123'),
             user_type='admin',
             active=True,
             roles=[admin_role]
@@ -151,11 +152,10 @@ def create_doctors():
             print(f"  Doctor '{d['username']}' already exists, skipping")
             continue
 
-        # Flask-Security handles password hashing and fs_uniquifier automatically
         user = user_datastore.create_user(
             username=d['username'],
             email=d['email'],
-            password=d['password'],
+            password=hash_password(d['password']),
             user_type='doctor',
             active=True,
             roles=[doctor_role]
@@ -202,7 +202,7 @@ def create_patients():
         user = user_datastore.create_user(
             username=p['username'],
             email=p['email'],
-            password=p['password'],
+            password=hash_password(p['password']),
             user_type='patient',
             active=True,
             roles=[patient_role]

@@ -5,8 +5,8 @@ from models import Doctor, Appointment, Treatment, Patient
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from database import db
-import os
 import csv
+import io
 
 
 @shared_task
@@ -122,42 +122,43 @@ def patient_history_export(patient_id):
         Appointment.patient_id == patient_id
     ).order_by(Treatment.created_at.desc()).all()
 
-    # Save CSV to exports/ folder next to the Backend root
-    exports_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'exports')
-    os.makedirs(exports_dir, exist_ok=True)
-    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    filename = f"patient_{patient_id}_history_{timestamp}.csv"
-    filepath = os.path.join(exports_dir, filename)
+    # Build CSV in memory — no temp files needed
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['#', 'Appointment Date', 'Doctor', 'Department', 'Diagnosis', 'Prescription', 'Notes'])
+    for idx, t in enumerate(treatments, 1):
+        doctor_name = t.appointment.doctor.name if t.appointment and t.appointment.doctor else 'N/A'
+        department = (
+            t.appointment.doctor.specialization
+            if t.appointment and t.appointment.doctor else 'N/A'
+        )
+        appt_date = (
+            t.appointment.appointment_datetime.strftime("%d %b %Y")
+            if t.appointment and t.appointment.appointment_datetime else 'N/A'
+        )
+        visit_type = t.appointment.visit_type if t.appointment else 'General'
+        diagnosis = t.diagnosis or 'N/A'
+        prescription = t.prescription or 'N/A'
+        notes = t.notes or 'N/A'
+        writer.writerow([idx, appt_date, doctor_name, department, diagnosis, prescription, notes])
 
-    with open(filepath, 'w', newline='', encoding='utf-8') as csvfile:
-        writer = csv.writer(csvfile)
-        writer.writerow(['Sr. No', 'Date', 'Doctor', 'Visit Type', 'Diagnosis', 'Prescription', 'Treatment Notes'])
-        for idx, t in enumerate(treatments, 1):
-            doctor_name = t.appointment.doctor.name if t.appointment and t.appointment.doctor else 'N/A'
-            appt_date = (
-                t.appointment.appointment_datetime.strftime("%d %b %Y")
-                if t.appointment and t.appointment.appointment_datetime else 'N/A'
-            )
-            visit_type = t.appointment.visit_type if t.appointment else 'General'
-            diagnosis = t.diagnosis or 'N/A'
-            prescription = t.prescription or 'N/A'
-            notes = t.notes or 'N/A'
-            writer.writerow([idx, appt_date, doctor_name, visit_type, diagnosis, prescription, notes])
+    attachment_name = f"treatment_history_{patient_id}_{datetime.now().strftime('%Y%m%d')}.csv"
 
-    # Send email with CSV attachment
+    # Send email with in-memory CSV attachment
     content = f"""
-        <p>Hi {patient.name},</p>
-        <p>Your medical history export has been generated successfully.</p>
-        <p>Please find the attached CSV file containing your complete medical records.</p>
-        <p>If you did not request this export, please contact support immediately.</p>
+        <p>Dear {patient.name},</p>
+        <p>As requested, your treatment history has been compiled and is attached to this email as a CSV file.</p>
+        <ul>
+            <li><strong>Total Records:</strong> {len(treatments)}</li>
+            <li><strong>File:</strong> {attachment_name}</li>
+        </ul>
+        <p>You can open the attachment in any spreadsheet application (e.g., Excel, Google Sheets) for easy viewing.</p>
     """
-    html = get_email_template("Medical History Export", content)
+    html = get_email_template("Your Treatment History Export", content)
 
-    msg = Message(subject='Your Medical History Export is Ready', recipients=[patient.user.email])
+    msg = Message(subject='Treatment History Export - Aarogya Care', recipients=[patient.user.email])
     msg.html = html
-    with open(filepath, 'r', encoding='utf-8') as f:
-        csv_content = f.read()
-    msg.attach(filename, 'text/csv', csv_content)
+    msg.attach(attachment_name, 'text/csv', buf.getvalue())
     mail.send(msg)
 
-    return f"Exported {len(treatments)} records to {filename} and emailed to {patient.user.email}"
+    return f"Exported {len(treatments)} records and emailed to {patient.user.email}"

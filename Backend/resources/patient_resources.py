@@ -1,6 +1,6 @@
 from flask_restful import Resource
 from flask import request, jsonify
-from flask_security import auth_token_required, current_user, roles_required
+from flask_security import auth_required, current_user, roles_required
 from models import (
     db,
     User,
@@ -32,7 +32,7 @@ def get_ist_now():
 class DoctorSearchResource(Resource):
     """Search doctors by specialization or name"""
 
-    @auth_token_required
+    @auth_required("token")
     def get(self):
         """Search for doctors — results cached for 2 minutes per unique query"""
         try:
@@ -101,7 +101,7 @@ class DoctorSearchResource(Resource):
 class PatientAppointmentListResource(Resource):
     """Manage patient appointments — list and booking"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self):
         """Get all appointments for logged-in patient"""
@@ -162,7 +162,7 @@ class PatientAppointmentListResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching appointments: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def post(self):
         """Book new appointment"""
@@ -219,7 +219,7 @@ class PatientAppointmentListResource(Resource):
 class PatientAppointmentResource(Resource):
     """Get, reschedule or cancel a specific appointment"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self, id):
         """Get appointment details"""
@@ -261,7 +261,7 @@ class PatientAppointmentResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching appointment: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def put(self, id):
         """Reschedule appointment"""
@@ -302,7 +302,7 @@ class PatientAppointmentResource(Resource):
             db.session.rollback()
             return {"message": f"Error rescheduling appointment: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def delete(self, id):
         """Cancel appointment"""
@@ -334,7 +334,7 @@ class PatientAppointmentResource(Resource):
 class PatientTreatmentHistoryResource(Resource):
     """Get patient treatment history"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self):
         """Get all treatments for logged-in patient"""
@@ -380,7 +380,7 @@ class PatientTreatmentHistoryResource(Resource):
 class PatientDashboardStatsResource(Resource):
     """Get patient dashboard statistics and data"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self):
         """Get dashboard data for logged-in patient"""
@@ -390,6 +390,14 @@ class PatientDashboardStatsResource(Resource):
                 return {"message": "Patient profile not found"}, 404
 
             today = get_ist_now()
+            today_date = get_ist_today()
+
+            # Get today's scheduled appointments
+            todays_appointments = Appointment.query.filter(
+                Appointment.patient_id == patient.id,
+                db.func.date(Appointment.appointment_datetime) == today_date,
+                Appointment.status.in_(["scheduled", "confirmed"]),
+            ).all()
 
             # Get upcoming appointments (future)
             upcoming_appointments = Appointment.query.filter(
@@ -425,6 +433,7 @@ class PatientDashboardStatsResource(Resource):
                         "address": patient.address,
                         "status": patient.status,
                     },
+                    "today_appointments_count": len(todays_appointments),
                     "upcoming_count": len(upcoming_appointments),
                     "past_count": len(past_appointments),
                     "specializations": specializations,
@@ -480,7 +489,7 @@ class PatientDashboardStatsResource(Resource):
 class PatientProfileResource(Resource):
     """Manage patient profile"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self):
         """Get patient profile"""
@@ -503,7 +512,7 @@ class PatientProfileResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching profile: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def put(self):
         """Update patient profile"""
@@ -545,7 +554,7 @@ class PatientProfileResource(Resource):
 class DoctorAvailabilityViewResource(Resource):
     """View doctor's available dates and shifts (patient-facing)"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self, doctor_id):
         """Get available date+shift entries for a specific doctor — cached for 5 min"""
@@ -601,7 +610,7 @@ class DoctorAvailabilityViewResource(Resource):
 class PatientExportHistoryResource(Resource):
     """Trigger async CSV export of patient's treatment history"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def post(self):
         """Enqueue a Celery task that generates and emails the CSV export"""
@@ -623,7 +632,7 @@ class PatientExportHistoryResource(Resource):
 class PatientExportTaskStatusResource(Resource):
     """Poll status of a CSV export Celery task"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("patient")
     def get(self, task_id):
         """Return current state of the export task"""

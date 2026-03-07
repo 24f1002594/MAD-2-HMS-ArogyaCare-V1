@@ -29,14 +29,18 @@ def daily_reminders():
         appt_time = appt.appointment_datetime.strftime("%I:%M %p") if appt.appointment_datetime else "N/A"
 
         content = f"""
-            <p>Hi {patient_name},</p>
-            <p>This is a reminder that you have an appointment today with <strong>Dr. {doctor_name}</strong> at <strong>{appt_time}</strong>.</p>
-            <p>Please arrive 10 minutes early to complete any necessary paperwork.</p>
+            <p>Dear {patient_name},</p>
+            <p>We'd like to remind you about your scheduled visit with <strong>Dr. {doctor_name}</strong> later today.</p>
+            <ul>
+                <li><strong>Time:</strong> {appt_time}</li>
+                <li><strong>Date:</strong> {today.strftime('%A, %d %B %Y')}</li>
+            </ul>
+            <p>Kindly reach the hospital at least 10 minutes before your appointment slot.</p>
         """
-        html = get_email_template("Appointment Reminder", content)
+        html = get_email_template("Today's Appointment Reminder", content)
 
         msg = Message(
-            subject=f"Appointment Reminder - {today.strftime('%d %b %Y')}",
+            subject=f"Reminder: Your Visit on {today.strftime('%d %b %Y')}",
             recipients=[patient_email]
         )
         msg.html = html

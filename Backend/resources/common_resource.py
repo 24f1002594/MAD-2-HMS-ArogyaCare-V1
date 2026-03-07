@@ -1,6 +1,6 @@
 from flask_restful import Resource
 from flask import request, jsonify
-from flask_security import auth_token_required, current_user
+from flask_security import auth_required, current_user
 from models import db, Doctor, Patient
 
 
@@ -12,7 +12,7 @@ class UserProfileResource(Resource):
     role is active.
     """
 
-    @auth_token_required
+    @auth_required("token")
     def get(self):
         """Return the profile of the currently authenticated user."""
         try:
@@ -51,7 +51,7 @@ class UserProfileResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching profile: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     def put(self):
         """Update the currently authenticated user's profile."""
         try:

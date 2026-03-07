@@ -41,13 +41,22 @@ const router = createRouter({
 })
 
 // Navigation guard
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore()
-  
-  if (to.meta.requiresAuth && !userStore.isAuthenticated) {
-    next('/hms/login')
-  } else if (to.meta.role && userStore.userRole !== to.meta.role) {
-    next('/')
+
+  if (to.meta.requiresAuth) {
+    // Always verify token with backend — catches blacklisted users whose
+    // token is still in localStorage from a previous session.
+    const isValid = await userStore.verifyToken()
+    if (!isValid) {
+      next('/hms/login')
+      return
+    }
+    if (to.meta.role && userStore.userRole !== to.meta.role) {
+      next('/')
+      return
+    }
+    next()
   } else {
     next()
   }

@@ -21,17 +21,18 @@ def booking_confirmation(appointment_id):
 
     # Email to Patient
     patient_content = f"""
-        <p>Hi {patient.name},</p>
-        <p>Your appointment has been successfully booked.</p>
-        <p><strong>Doctor:</strong> Dr. {doctor.name}</p>
-        <p><strong>Specialization:</strong> {doctor.specialization}</p>
-        <p><strong>Date & Time:</strong> {appt_dt}</p>
-        <p><strong>Visit Type:</strong> {appointment.visit_type or 'Consultation'}</p>
-        <p>Please arrive 10 minutes early.</p>
+        <p>Dear {patient.name},</p>
+        <p>Your appointment has been confirmed. Here are the details:</p>
+        <ul>
+            <li><strong>Consulting Doctor:</strong> Dr. {doctor.name} ({doctor.specialization})</li>
+            <li><strong>Scheduled For:</strong> {appt_dt}</li>
+            <li><strong>Visit Category:</strong> {appointment.visit_type or 'General Consultation'}</li>
+        </ul>
+        <p>Please carry a valid ID and arrive a few minutes early for check-in.</p>
     """
-    patient_html = get_email_template("Appointment Confirmation", patient_content)
+    patient_html = get_email_template("Appointment Confirmed", patient_content)
     msg_patient = Message(
-        subject="Appointment Confirmation - Aarogya Care",
+        subject="Your Appointment is Confirmed - Aarogya Care",
         recipients=[patient.user.email],
         html=patient_html
     )
@@ -39,15 +40,18 @@ def booking_confirmation(appointment_id):
 
     # Email to Doctor
     doctor_content = f"""
-        <p>Hi Dr. {doctor.name},</p>
-        <p>A new appointment has been booked.</p>
-        <p><strong>Patient:</strong> {patient.name}</p>
-        <p><strong>Date & Time:</strong> {appt_dt}</p>
-        <p><strong>Visit Type:</strong> {appointment.visit_type or 'Consultation'}</p>
+        <p>Dear Dr. {doctor.name},</p>
+        <p>A patient has scheduled a new appointment with you.</p>
+        <ul>
+            <li><strong>Patient Name:</strong> {patient.name}</li>
+            <li><strong>Appointment:</strong> {appt_dt}</li>
+            <li><strong>Reason for Visit:</strong> {appointment.visit_type or 'General Consultation'}</li>
+        </ul>
+        <p>Please review your schedule in the portal.</p>
     """
-    doctor_html = get_email_template("New Appointment Booking", doctor_content)
+    doctor_html = get_email_template("New Patient Appointment", doctor_content)
     msg_doctor = Message(
-        subject="New Appointment Booking - Aarogya Care",
+        subject="New Appointment Scheduled - Aarogya Care",
         recipients=[doctor.user.email],
         html=doctor_html
     )
@@ -73,15 +77,17 @@ def booking_cancellation(appointment_id):
 
     # Email to Patient
     patient_content = f"""
-        <p>Hi {patient.name},</p>
-        <p>Your appointment has been cancelled.</p>
-        <p><strong>Doctor:</strong> Dr. {doctor.name}</p>
-        <p><strong>Date & Time:</strong> {appt_dt}</p>
-        <p>If you did not cancel this, please contact us immediately.</p>
+        <p>Dear {patient.name},</p>
+        <p>We regret to inform you that your appointment has been cancelled.</p>
+        <ul>
+            <li><strong>Cancelled Visit:</strong> {appt_dt}</li>
+            <li><strong>Doctor:</strong> Dr. {doctor.name}</li>
+        </ul>
+        <p>If this was unexpected, please contact us or rebook through the patient portal.</p>
     """
-    patient_html = get_email_template("Appointment Cancellation", patient_content)
+    patient_html = get_email_template("Appointment Cancelled", patient_content)
     msg_patient = Message(
-        subject="Appointment Cancellation - Aarogya Care",
+        subject="Appointment Cancelled - Aarogya Care",
         recipients=[patient.user.email],
         html=patient_html
     )
@@ -89,14 +95,16 @@ def booking_cancellation(appointment_id):
 
     # Email to Doctor
     doctor_content = f"""
-        <p>Hi Dr. {doctor.name},</p>
-        <p>An appointment has been cancelled.</p>
-        <p><strong>Patient:</strong> {patient.name}</p>
-        <p><strong>Date & Time:</strong> {appt_dt}</p>
+        <p>Dear Dr. {doctor.name},</p>
+        <p>The following appointment has been cancelled and removed from your schedule.</p>
+        <ul>
+            <li><strong>Patient:</strong> {patient.name}</li>
+            <li><strong>Was Scheduled For:</strong> {appt_dt}</li>
+        </ul>
     """
-    doctor_html = get_email_template("Appointment Cancellation", doctor_content)
+    doctor_html = get_email_template("Appointment Cancelled", doctor_content)
     msg_doctor = Message(
-        subject="Appointment Cancellation - Aarogya Care",
+        subject="Appointment Cancelled - Aarogya Care",
         recipients=[doctor.user.email],
         html=doctor_html
     )
@@ -113,11 +121,13 @@ def doctor_login(doctor_id, password):
         return f"Doctor {doctor_id} not found"
 
     content = f"""
-        <p>Hi Dr. {doctor.name},</p>
-        <p>Your account has been created on the Hospital Management System (HMS).</p>
-        <p><strong>Username:</strong> {doctor.user.username}</p>
-        <p><strong>Password:</strong> {password}</p>
-        <p>Please login and change your password immediately.</p>
+        <p>Dear Dr. {doctor.name},</p>
+        <p>Welcome aboard! Your account on <strong>Aarogya Care</strong> has been set up and is ready to use.</p>
+        <ul>
+            <li><strong>Username:</strong> {doctor.user.username}</li>
+            <li><strong>Temporary Password:</strong> {password}</li>
+        </ul>
+        <p>For your security, please sign in and update your password at the earliest.</p>
     """
     html = get_email_template("Welcome to Aarogya Care", content)
 

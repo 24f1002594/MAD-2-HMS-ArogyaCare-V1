@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from flask import request, jsonify, make_response
 from flask_restful import Resource
-from flask_security import auth_token_required, current_user, roles_required
+from flask_security import auth_required, current_user, roles_required, hash_password
 
 from database import db
 from models import Appointment, Doctor, Patient, Treatment, User
@@ -12,7 +12,7 @@ from celery_tasks.email import doctor_login as send_doctor_login_email
 
 def get_ist_now():
     """Return current datetime in IST (UTC+5:30)"""
-    #return datetime.utcnow() + timedelta(hours=5, minutes=30)
+    return datetime.utcnow() + timedelta(hours=5, minutes=30)
 
 
 # ──────────────────────────────────────────────
@@ -22,7 +22,7 @@ def get_ist_now():
 class DoctorListResource(Resource):
     """GET - list all doctors   &   POST - create a doctor """
 
-    @auth_token_required
+    @auth_required("token")
     def get(self):
         doctors = Doctor.query.all()
         result = [
@@ -46,7 +46,7 @@ class DoctorListResource(Resource):
         ]
         return make_response(jsonify(result), 200)
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def post(self):
         data = request.get_json()
@@ -80,7 +80,7 @@ class DoctorListResource(Resource):
         new_user = user_datastore.create_user(
             username=data["name"],
             email=data["email"],
-            password="doctor123",   # default – doctor should change on first login
+            password=hash_password("doctor123"),   # default – doctor should change on first login
             user_type="doctor",
             roles=[doctor_role],
         )
@@ -114,7 +114,7 @@ class DoctorListResource(Resource):
 class DoctorResource(Resource):
     """GET / PUT / PATCH / DELETE a single doctor by doctor_id"""
 
-    @auth_token_required
+    @auth_required("token")
     def get(self, doctor_id):
         doctor = Doctor.query.get(doctor_id)
         if not doctor:
@@ -140,7 +140,7 @@ class DoctorResource(Resource):
             200,
         )
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def put(self, doctor_id):
         doctor = Doctor.query.get(doctor_id)
@@ -169,7 +169,7 @@ class DoctorResource(Resource):
         db.session.commit()
         return make_response(jsonify({"message": "Doctor details updated successfully!"}), 200)
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def patch(self, doctor_id):
         """Toggle blacklist <-> active status."""
@@ -177,17 +177,22 @@ class DoctorResource(Resource):
         if not doctor:
             return make_response(jsonify({"message": "Doctor not found!"}), 404)
 
+        user = User.query.get(doctor.user_id)
         if doctor.status == "blacklisted":
             doctor.status = "active"
+            if user:
+                user.active = True
             msg = "Doctor has been restored successfully!"
         else:
             doctor.status = "blacklisted"
+            if user:
+                user.active = False
             msg = "Doctor has been blacklisted successfully!"
 
         db.session.commit()
         return make_response(jsonify({"message": msg}), 200)
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def delete(self, doctor_id):
         doctor = Doctor.query.get(doctor_id)
@@ -209,7 +214,7 @@ class DoctorResource(Resource):
 class PatientResource(Resource):
     """GET / PUT / PATCH / DELETE a single patient by patient_id"""
 
-    @auth_token_required
+    @auth_required("token")
     def get(self, patient_id):
         patient = Patient.query.get(patient_id)
         if not patient:
@@ -230,7 +235,7 @@ class PatientResource(Resource):
             200,
         )
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def put(self, patient_id):
         patient = Patient.query.get(patient_id)
@@ -255,7 +260,7 @@ class PatientResource(Resource):
         db.session.commit()
         return make_response(jsonify({"message": "Patient details updated successfully!"}), 200)
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def patch(self, patient_id):
         """Toggle blacklist <-> active status."""
@@ -263,17 +268,22 @@ class PatientResource(Resource):
         if not patient:
             return make_response(jsonify({"message": "Patient not found!"}), 404)
 
+        user = User.query.get(patient.user_id)
         if patient.status == "blacklisted":
             patient.status = "active"
+            if user:
+                user.active = True
             msg = "Patient has been restored successfully!"
         else:
             patient.status = "blacklisted"
+            if user:
+                user.active = False
             msg = "Patient has been blacklisted successfully!"
 
         db.session.commit()
         return make_response(jsonify({"message": msg}), 200)
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def delete(self, patient_id):
         patient = Patient.query.get(patient_id)
@@ -299,7 +309,7 @@ class DashboardStatsResource(Resource):
     today's scheduled appointments.
     """
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def get(self):
         doctors = Doctor.query.all()
@@ -371,7 +381,7 @@ class AdminDoctorSearchResource(Resource):
     Query params: search, specialization, status
     """
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def get(self):
         try:
@@ -429,7 +439,7 @@ class AdminPatientSearchResource(Resource):
     Query params: search, contact, patient_id, status
     """
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def get(self):
         try:
@@ -487,7 +497,7 @@ class AdminAppointmentListResource(Resource):
     DELETE /hms/admin/appointment/<id>               - cancel appointment
     """
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def get(self):
         try:
@@ -569,7 +579,7 @@ class AdminAppointmentListResource(Resource):
                 jsonify({"message": f"Error fetching appointments: {str(e)}"}), 500
             )
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def put(self, appointment_id=None):
         try:
@@ -601,7 +611,7 @@ class AdminAppointmentListResource(Resource):
                 jsonify({"message": f"Error updating appointment: {str(e)}"}), 500
             )
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def delete(self, appointment_id=None):
         try:
@@ -635,7 +645,7 @@ class AdminPatientTreatmentRecordsResource(Resource):
     Full appointment + treatment history for a patient.
     """
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required("admin")
     def get(self, patient_id):
         try:

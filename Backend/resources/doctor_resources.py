@@ -1,6 +1,6 @@
 from flask_restful import Resource
 from flask import request, jsonify
-from flask_security import auth_token_required, current_user, roles_required
+from flask_security import auth_required, current_user, roles_required
 from models import db, Doctor, Patient, Appointment, Treatment, DoctorAvailability
 from datetime import datetime, timedelta, date, time
 from cache import cache
@@ -30,7 +30,7 @@ def generate_slots_for_shift(shift):
 class DoctorAppointmentListResource(Resource):
     """Get doctor's appointments"""
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def get(self):
         """Get all appointments for logged-in doctor"""
@@ -78,7 +78,7 @@ class DoctorAppointmentListResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching appointments: {str(e)}"}  , 500
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def put(self):
         """Update appointment status"""
@@ -106,7 +106,7 @@ class DoctorAppointmentListResource(Resource):
 class DoctorAvailabilityResource(Resource):
     """Manage doctor availability (shift-based)"""
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def get(self):
         """Get doctor's availability for the next 7 days"""
@@ -132,7 +132,7 @@ class DoctorAvailabilityResource(Resource):
         except Exception as e:
             return {"message": f"Error fetching availability: {str(e)}"}, 500
 
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def post(self):
         """Submit a date + shift as available"""
@@ -188,7 +188,7 @@ class DoctorAvailabilityResource(Resource):
 class DoctorAvailabilitySlotsResource(Resource):
     """Generate free time slots for a doctor's date+shift dynamically"""
 
-    @auth_token_required
+    @auth_required("token")
     def get(self):
         """
         GET /hms/doctor/slots?doctor_id=<id>&date=<YYYY-MM-DD>&shift=<morning|evening>
@@ -239,7 +239,7 @@ class DoctorAvailabilitySlotsResource(Resource):
 class TreatmentResource(Resource):
     """Add or update treatment records"""
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def post(self):
         """Add treatment record for an appointment"""
@@ -277,7 +277,7 @@ class TreatmentResource(Resource):
             db.session.rollback()
             return {"message": f"Error adding treatment: {str(e)}"}, 500
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def put(self):
         """Update treatment record"""
@@ -309,7 +309,7 @@ class TreatmentResource(Resource):
 class DoctorPatientListResource(Resource):
     """Get list of patients assigned to doctor"""
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def get(self):
         """Get all patients who have appointments with this doctor"""
@@ -353,7 +353,7 @@ class DoctorPatientListResource(Resource):
 class DoctorDashboardStatsResource(Resource):
     """Get doctor's dashboard statistics"""
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def get(self):
         """Get dashboard data for logged-in doctor"""
@@ -468,7 +468,7 @@ class DoctorDashboardStatsResource(Resource):
 class PatientHistoryResource(Resource):
     """Get patient's medical history"""
     
-    @auth_token_required
+    @auth_required("token")
     @roles_required('doctor')
     def get(self, patient_id):
         """Get full medical history for a patient"""

@@ -94,7 +94,7 @@ function clearPatientSearch() {
 }
 
 // Appointment management states
-const appointmentFilter = ref("upcoming");
+const appointmentFilter = ref("all");
 const appointments = ref([]);
 const isLoadingAppointments = ref(false);
 

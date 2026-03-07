@@ -1,6 +1,9 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 
+// Centralised backend origin — change this one value if the Flask server moves
+const BASE_URL = "http://127.0.0.1:5000";
+
 export const useUserStore = defineStore("user", () => {
   // Seed reactive state directly from localStorage at store-creation time.
   // This is the HMR-safe fix: Vite's WebSocket reconnects after the tab is
@@ -52,12 +55,40 @@ export const useUserStore = defineStore("user", () => {
       }
     });
 
+    // Token invalid or user blacklisted — force logout and redirect
+    if (response.status === 401) {
+      logout();
+      window.location.href = "/hms/login";
+      throw new Error("Session expired. Please log in again.");
+    }
+
     if (!response.ok) {
       const errorData = await response.json();
       throw new Error(errorData.message || "Request failed");
     }
 
     return await response.json();
+  }
+
+  // Verify the stored token is still valid with the backend.
+  // Returns true if valid, false (and clears state) if not.
+  async function verifyToken() {
+    if (!token.value) return false;
+    try {
+      const response = await fetch(`${BASE_URL}/hms/me`, {
+        headers: {
+          "Content-Type": "application/json",
+          "Authentication-Token": token.value
+        }
+      });
+      if (!response.ok) {
+        logout();
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // Auth methods
@@ -101,7 +132,7 @@ export const useUserStore = defineStore("user", () => {
   }
 
   async function login(username, password) {
-    const response = await fetch("http://127.0.0.1:5000/hms/login", {
+    const response = await fetch(`${BASE_URL}/hms/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -124,7 +155,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchAdminDashboardStats() {
     loading.value = true;
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/admin_dashboard_stats");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/admin_dashboard_stats`);
       
       dashboardStats.value = {
         doctors_count: data.doctors_count || 0,
@@ -148,7 +179,7 @@ export const useUserStore = defineStore("user", () => {
   async function blacklistDoctor(doctorId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/blacklist_doctor/${doctorId}`,
+        `${BASE_URL}/hms/blacklist_doctor/${doctorId}`,
         { method: "PATCH" }
       );
       await fetchAdminDashboardStats();
@@ -162,7 +193,7 @@ export const useUserStore = defineStore("user", () => {
   async function restoreDoctor(doctorId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/restore_doctor/${doctorId}`,
+        `${BASE_URL}/hms/restore_doctor/${doctorId}`,
         { method: "PATCH" }
       );
       await fetchAdminDashboardStats();
@@ -176,7 +207,7 @@ export const useUserStore = defineStore("user", () => {
   async function deleteDoctor(doctorId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/delete_doctor/${doctorId}`,
+        `${BASE_URL}/hms/delete_doctor/${doctorId}`,
         { method: "DELETE" }
       );
       await fetchAdminDashboardStats();
@@ -190,7 +221,7 @@ export const useUserStore = defineStore("user", () => {
   async function blacklistPatient(patientId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/blacklist_patient/${patientId}`,
+        `${BASE_URL}/hms/blacklist_patient/${patientId}`,
         { method: "PATCH" }
       );
       await fetchAdminDashboardStats();
@@ -204,7 +235,7 @@ export const useUserStore = defineStore("user", () => {
   async function restorePatient(patientId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/restore_patient/${patientId}`,
+        `${BASE_URL}/hms/restore_patient/${patientId}`,
         { method: "PATCH" }
       );
       await fetchAdminDashboardStats();
@@ -218,7 +249,7 @@ export const useUserStore = defineStore("user", () => {
   async function deletePatient(patientId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/delete_patient/${patientId}`,
+        `${BASE_URL}/hms/delete_patient/${patientId}`,
         { method: "DELETE" }
       );
       await fetchAdminDashboardStats();
@@ -232,7 +263,7 @@ export const useUserStore = defineStore("user", () => {
   async function addDoctor(doctorData) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/add_doctor",
+        `${BASE_URL}/hms/add_doctor`,
         {
           method: "POST",
           body: JSON.stringify(doctorData)
@@ -248,7 +279,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchDoctor(doctorId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/doctor/${doctorId}`
+        `${BASE_URL}/hms/doctor/${doctorId}`
       );
       return data;
     } catch (error) {
@@ -260,7 +291,7 @@ export const useUserStore = defineStore("user", () => {
   async function updateDoctor(doctorId, doctorData) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/update_doctor/${doctorId}`,
+        `${BASE_URL}/hms/update_doctor/${doctorId}`,
         {
           method: "PUT",
           body: JSON.stringify(doctorData)
@@ -276,7 +307,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchPatient(patientId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/${patientId}`
+        `${BASE_URL}/hms/patient/${patientId}`
       );
       return data;
     } catch (error) {
@@ -288,7 +319,7 @@ export const useUserStore = defineStore("user", () => {
   async function updatePatient(patientId, patientData) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/update_patient/${patientId}`,
+        `${BASE_URL}/hms/update_patient/${patientId}`,
         {
           method: "PUT",
           body: JSON.stringify(patientData)
@@ -304,7 +335,7 @@ export const useUserStore = defineStore("user", () => {
   async function getAdminPatientTreatmentRecords(patientId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/admin/patient/${patientId}/treatment_records`,
+        `${BASE_URL}/hms/admin/patient/${patientId}/treatment_records`,
         { method: "GET" }
       );
       return data;
@@ -316,7 +347,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchAdminPatientHistory(patientId) {
     try {
-      const data = await makeAuthRequest(`http://127.0.0.1:5000/hms/admin/patient/${patientId}/treatment_records`);
+      const data = await makeAuthRequest(`${BASE_URL}/hms/admin/patient/${patientId}/treatment_records`);
       // Normalise to the same shape used by the history modal
       return {
         patient: data.patient,
@@ -336,7 +367,7 @@ export const useUserStore = defineStore("user", () => {
       if (filters.specialization) params.append('specialization', filters.specialization);
       if (filters.status) params.append('status', filters.status);
       
-      const url = `http://127.0.0.1:5000/hms/admin/search_doctors${params.toString() ? '?' + params.toString() : ''}`;
+      const url = `${BASE_URL}/hms/admin/search_doctors${params.toString() ? '?' + params.toString() : ''}`;
       const data = await makeAuthRequest(url);
       return data;
     } catch (error) {
@@ -353,7 +384,7 @@ export const useUserStore = defineStore("user", () => {
       if (filters.patient_id) params.append('patient_id', filters.patient_id);
       if (filters.status) params.append('status', filters.status);
       
-      const url = `http://127.0.0.1:5000/hms/admin/search_patients${params.toString() ? '?' + params.toString() : ''}`;
+      const url = `${BASE_URL}/hms/admin/search_patients${params.toString() ? '?' + params.toString() : ''}`;
       const data = await makeAuthRequest(url);
       return data;
     } catch (error) {
@@ -371,7 +402,7 @@ export const useUserStore = defineStore("user", () => {
       if (filters.doctor_id) params.append('doctor_id', filters.doctor_id);
       if (filters.patient_id) params.append('patient_id', filters.patient_id);
       
-      const url = `http://127.0.0.1:5000/hms/admin/appointments${params.toString() ? '?' + params.toString() : ''}`;
+      const url = `${BASE_URL}/hms/admin/appointments${params.toString() ? '?' + params.toString() : ''}`;
       const data = await makeAuthRequest(url);
       return data;
     } catch (error) {
@@ -383,7 +414,7 @@ export const useUserStore = defineStore("user", () => {
   async function updateAdminAppointmentStatus(appointmentId, newStatus) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/admin/appointment/${appointmentId}`,
+        `${BASE_URL}/hms/admin/appointment/${appointmentId}`,
         {
           method: "PUT",
           body: JSON.stringify({ 
@@ -402,7 +433,7 @@ export const useUserStore = defineStore("user", () => {
   async function cancelAdminAppointment(appointmentId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/admin/appointment/${appointmentId}`,
+        `${BASE_URL}/hms/admin/appointment/${appointmentId}`,
         { method: "DELETE" }
       );
       return data;
@@ -416,7 +447,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchDoctorDashboardStats() {
     loading.value = true;
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/doctor_dashboard_stats");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/doctor_dashboard_stats`);
       return data;
     } catch (error) {
       console.error("Error fetching doctor dashboard stats:", error);
@@ -429,7 +460,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchDoctorAppointments(filters = {}) {
     try {
       const params = new URLSearchParams(filters);
-      const data = await makeAuthRequest(`http://127.0.0.1:5000/hms/doctor/appointments?${params}`);
+      const data = await makeAuthRequest(`${BASE_URL}/hms/doctor/appointments?${params}`);
       return data;
     } catch (error) {
       console.error("Error fetching doctor appointments:", error);
@@ -440,7 +471,7 @@ export const useUserStore = defineStore("user", () => {
   async function updateAppointmentStatus(appointmentId, status) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/doctor/appointments",
+        `${BASE_URL}/hms/doctor/appointments`,
         {
           method: "PUT",
           body: JSON.stringify({
@@ -459,7 +490,7 @@ export const useUserStore = defineStore("user", () => {
   async function addTreatment(treatmentData) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/doctor/treatment",
+        `${BASE_URL}/hms/doctor/treatment`,
         {
           method: "POST",
           body: JSON.stringify(treatmentData)
@@ -475,7 +506,7 @@ export const useUserStore = defineStore("user", () => {
   async function updateTreatment(treatmentData) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/doctor/treatment",
+        `${BASE_URL}/hms/doctor/treatment`,
         {
           method: "PUT",
           body: JSON.stringify(treatmentData)
@@ -490,7 +521,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchDoctorPatients() {
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/doctor/patients");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/doctor/patients`);
       return data;
     } catch (error) {
       console.error("Error fetching doctor patients:", error);
@@ -500,7 +531,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchPatientHistory(patientId) {
     try {
-      const data = await makeAuthRequest(`http://127.0.0.1:5000/hms/doctor/patient_history/${patientId}`);
+      const data = await makeAuthRequest(`${BASE_URL}/hms/doctor/patient_history/${patientId}`);
       return data;
     } catch (error) {
       console.error("Error fetching patient history:", error);
@@ -510,7 +541,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchDoctorAvailability() {
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/doctor/availability");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/doctor/availability`);
       return data;
     } catch (error) {
       console.error("Error fetching doctor availability:", error);
@@ -521,7 +552,7 @@ export const useUserStore = defineStore("user", () => {
   async function addDoctorAvailability(date, shift) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/doctor/availability",
+        `${BASE_URL}/hms/doctor/availability`,
         {
           method: "POST",
           body: JSON.stringify({ date, shift })
@@ -538,7 +569,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchPatientDashboardStats() {
     loading.value = true;
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient_dashboard_stats");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/patient_dashboard_stats`);
       return data;
     } catch (error) {
       console.error("Error fetching patient dashboard stats:", error);
@@ -550,7 +581,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchPatientProfile() {
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient/profile");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/patient/profile`);
       return data;
     } catch (error) {
       console.error("Error fetching patient profile:", error);
@@ -561,7 +592,7 @@ export const useUserStore = defineStore("user", () => {
   async function updatePatientProfile(profileData) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/patient/profile",
+        `${BASE_URL}/hms/patient/profile`,
         {
           method: "PUT",
           body: JSON.stringify(profileData)
@@ -579,7 +610,7 @@ export const useUserStore = defineStore("user", () => {
       const params = new URLSearchParams();
       if (filters.search) params.append('search', filters.search);
       if (filters.specialization) params.append('specialization', filters.specialization);
-      const url = `http://127.0.0.1:5000/hms/patient/search_doctors${params.toString() ? '?' + params.toString() : ''}`;
+      const url = `${BASE_URL}/hms/patient/search_doctors${params.toString() ? '?' + params.toString() : ''}`;
       const data = await makeAuthRequest(url);
       return data;
     } catch (error) {
@@ -591,7 +622,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchDoctorAvailabilityForPatient(doctorId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/doctor_availability/${doctorId}`
+        `${BASE_URL}/hms/patient/doctor_availability/${doctorId}`
       );
       return data;
     } catch (error) {
@@ -604,7 +635,7 @@ export const useUserStore = defineStore("user", () => {
     try {
       const params = new URLSearchParams({ doctor_id: doctorId, date, shift });
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/doctor/slots?${params}`
+        `${BASE_URL}/hms/doctor/slots?${params}`
       );
       return data;
     } catch (error) {
@@ -616,7 +647,7 @@ export const useUserStore = defineStore("user", () => {
   async function bookAppointment(appointmentData) {
     try {
       const data = await makeAuthRequest(
-        "http://127.0.0.1:5000/hms/patient/appointments",
+        `${BASE_URL}/hms/patient/appointments`,
         {
           method: "POST",
           body: JSON.stringify(appointmentData)
@@ -632,7 +663,7 @@ export const useUserStore = defineStore("user", () => {
   async function rescheduleAppointment(appointmentId, newDatetime) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`,
+        `${BASE_URL}/hms/patient/appointment/${appointmentId}`,
         {
           method: "PUT",
           body: JSON.stringify({ appointment_datetime: newDatetime })
@@ -648,7 +679,7 @@ export const useUserStore = defineStore("user", () => {
   async function cancelAppointment(appointmentId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`,
+        `${BASE_URL}/hms/patient/appointment/${appointmentId}`,
         { method: "DELETE" }
       );
       return data;
@@ -658,10 +689,24 @@ export const useUserStore = defineStore("user", () => {
     }
   }
 
+  async function exportTreatmentHistory() {
+    const data = await makeAuthRequest(`${BASE_URL}/hms/patient/export_history`, {
+      method: "POST"
+    });
+    return data; // { message, task_id }
+  }
+
+  async function checkExportStatus(taskId) {
+    const data = await makeAuthRequest(
+      `${BASE_URL}/hms/patient/export_status/${taskId}`
+    );
+    return data; // { status, message }
+  }
+
   async function fetchPatientAppointment(appointmentId) {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/appointment/${appointmentId}`
+        `${BASE_URL}/hms/patient/appointment/${appointmentId}`
       );
       return data;
     } catch (error) {
@@ -673,7 +718,7 @@ export const useUserStore = defineStore("user", () => {
   async function fetchPatientAppointments(filter = 'upcoming') {
     try {
       const data = await makeAuthRequest(
-        `http://127.0.0.1:5000/hms/patient/appointments?filter=${filter}`
+        `${BASE_URL}/hms/patient/appointments?filter=${filter}`
       );
       return data;
     } catch (error) {
@@ -684,7 +729,7 @@ export const useUserStore = defineStore("user", () => {
 
   async function fetchPatientTreatmentHistory() {
     try {
-      const data = await makeAuthRequest("http://127.0.0.1:5000/hms/patient/treatment_history");
+      const data = await makeAuthRequest(`${BASE_URL}/hms/patient/treatment_history`);
       return data;
     } catch (error) {
       console.error("Error fetching treatment history:", error);
@@ -711,6 +756,7 @@ export const useUserStore = defineStore("user", () => {
     loadFromStorage,
     logout,
     login,
+    verifyToken,
     
     // Admin methods
     fetchAdminDashboardStats,
@@ -757,5 +803,7 @@ export const useUserStore = defineStore("user", () => {
     fetchPatientAppointment,
     fetchPatientAppointments,
     fetchPatientTreatmentHistory,
+    exportTreatmentHistory,
+    checkExportStatus,
   };
 });

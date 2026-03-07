@@ -61,9 +61,49 @@ const rescheduleStep = ref(1);             // 1 = pick date+shift, 2 = pick time
 const rescheduleSelectedDateShift = ref(null);
 
 // Appointment list state
-const appointmentFilter = ref('upcoming');
+const appointmentFilter = ref('all');
 const appointments = ref([]);
 const isLoadingAppointments = ref(false);
+
+// CSV Export state
+const isExporting = ref(false);
+const exportStatus = ref(null);  // null | 'pending' | 'processing' | 'completed' | 'failed'
+const exportMessage = ref('');
+let exportPollInterval = null;
+
+async function handleExportHistory() {
+    if (isExporting.value) return;
+    isExporting.value = true;
+    exportStatus.value = 'pending';
+    exportMessage.value = 'Queuing your export...';
+    try {
+        const result = await userStore.exportTreatmentHistory();
+        const taskId = result.task_id;
+
+        // Poll for completion every 3 seconds
+        exportPollInterval = setInterval(async () => {
+            try {
+                const statusResult = await userStore.checkExportStatus(taskId);
+                exportStatus.value = statusResult.status;
+                exportMessage.value = statusResult.message;
+
+                if (statusResult.status === 'completed' || statusResult.status === 'failed') {
+                    clearInterval(exportPollInterval);
+                    isExporting.value = false;
+                }
+            } catch {
+                clearInterval(exportPollInterval);
+                isExporting.value = false;
+                exportStatus.value = 'failed';
+                exportMessage.value = 'Could not check export status. Please try again.';
+            }
+        }, 3000);
+    } catch (err) {
+        isExporting.value = false;
+        exportStatus.value = 'failed';
+        exportMessage.value = err.message || 'Export failed. Please try again.';
+    }
+}
 
 // Toast notification state
 const toast = ref({ show: false, message: '', type: 'success' });
@@ -416,6 +456,22 @@ onMounted(async () => {
                             <div class="card-body p-4">
                                 <div class="d-flex align-items-center gap-3">
                                     <div>
+                                        <i class="bi bi-calendar-day" style="font-size: 2.5rem;"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="card-title mb-1" style="font-size: 1rem;">Today's Appointments</h6>
+                                        <h2 class="card-text fw-bold mb-0" style="font-size: 2rem;">{{
+                                            dashboardData.today_appointments_count }}</h2>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <div class="card text-light border-0 shadow rounded-4" style="background-color: #fd7e14;">
+                            <div class="card-body p-4">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div>
                                         <i class="bi bi-calendar-check" style="font-size: 2.5rem;"></i>
                                     </div>
                                     <div>
@@ -428,7 +484,7 @@ onMounted(async () => {
                         </div>
                     </div>
                     <div class="col-6 col-md-4">
-                        <div class="card text-light border-0 shadow rounded-4" style="background-color: #fd7e14;">
+                        <div class="card text-white border-0 shadow rounded-4" style="background-color: #0d6efd;">
                             <div class="card-body p-4">
                                 <div class="d-flex align-items-center gap-3">
                                     <div>
@@ -438,22 +494,6 @@ onMounted(async () => {
                                         <h6 class="card-title mb-1" style="font-size: 1rem;">Past Appointments</h6>
                                         <h2 class="card-text fw-bold mb-0" style="font-size: 2rem;">{{
                                             dashboardData.past_count }}</h2>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <div class="card text-light border-0 shadow rounded-4" style="background-color: #6610f2;">
-                            <div class="card-body p-4">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div>
-                                        <i class="bi bi-file-medical" style="font-size: 2.5rem;"></i>
-                                    </div>
-                                    <div>
-                                        <h6 class="card-title mb-1" style="font-size: 1rem;">Medical Records</h6>
-                                        <h2 class="card-text fw-bold mb-0" style="font-size: 2rem;">{{
-                                            dashboardData.medical_records_count }}</h2>
                                     </div>
                                 </div>
                             </div>
@@ -539,6 +579,31 @@ onMounted(async () => {
                             <h5 class="m-0 fw-bold">
                                 <i class="bi bi-calendar-event text-white"></i> Appointments
                             </h5>
+                            <button
+                                @click="handleExportHistory"
+                                :disabled="isExporting"
+                                class="btn btn-light btn-sm fw-semibold"
+                                title="Export your complete treatment history as a CSV sent to your email">
+                                <span v-if="isExporting" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                <i v-else class="bi bi-download me-1"></i>
+                                {{ isExporting ? 'Exporting...' : 'Export History' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Export status banner -->
+                    <div v-if="exportStatus" class="px-4 pt-3">
+                        <div :class="['alert', 'py-2', 'mb-0',
+                            exportStatus === 'completed' ? 'alert-success' :
+                            exportStatus === 'failed'    ? 'alert-danger'  :
+                            'alert-info']" role="alert">
+                            <i :class="[
+                                'bi me-2',
+                                exportStatus === 'completed' ? 'bi-check-circle-fill' :
+                                exportStatus === 'failed'    ? 'bi-x-circle-fill'     :
+                                'bi-hourglass-split'
+                            ]"></i>
+                            {{ exportMessage }}
                         </div>
                     </div>
 
