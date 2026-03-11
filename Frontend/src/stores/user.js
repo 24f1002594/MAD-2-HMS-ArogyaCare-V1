@@ -549,6 +549,32 @@ export const useUserStore = defineStore("user", () => {
     }
   }
 
+  async function fetchDoctorProfile() {
+    try {
+      const data = await makeAuthRequest(`${BASE_URL}/hms/profile`);
+      return data;
+    } catch (error) {
+      console.error("Error fetching doctor profile:", error);
+      throw error;
+    }
+  }
+
+  async function updateDoctorProfile(profileData) {
+    try {
+      const data = await makeAuthRequest(
+        `${BASE_URL}/hms/profile`,
+        {
+          method: "PUT",
+          body: JSON.stringify(profileData)
+        }
+      );
+      return data;
+    } catch (error) {
+      console.error("Error updating doctor profile:", error);
+      throw error;
+    }
+  }
+
   async function addDoctorAvailability(date, shift) {
     try {
       const data = await makeAuthRequest(
@@ -789,6 +815,8 @@ export const useUserStore = defineStore("user", () => {
     fetchPatientHistory,
     fetchDoctorAvailability,
     addDoctorAvailability,
+    fetchDoctorProfile,
+    updateDoctorProfile,
 
     // Patient methods
     fetchPatientDashboardStats,

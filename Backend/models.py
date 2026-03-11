@@ -25,8 +25,9 @@ class User(db.Model, UserMixin):
         'Role', secondary='user_role',
         backref=db.backref('users', lazy='dynamic')
     )
-    doctor = db.relationship('Doctor', backref='user', uselist=False)
-    patient = db.relationship('Patient', backref='user', uselist=False)
+    # cascade='all, delete-orphan' ensures Doctor/Patient are deleted when their User is deleted
+    doctor = db.relationship('Doctor', backref='user', uselist=False, cascade='all, delete-orphan')
+    patient = db.relationship('Patient', backref='user', uselist=False, cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<User {self.username}>'
@@ -72,10 +73,11 @@ class Doctor(db.Model):
     created_at = db.Column(db.DateTime, default=db.func.now())
     updated_at = db.Column(db.DateTime, default=db.func.now(), onupdate=db.func.now())
 
-    # 1:N  Doctor -> Appointments
-    appointments = db.relationship('Appointment', backref='doctor', lazy=True)
-    # 1:N  Doctor -> AvailabilitySlots
-    availability_slots = db.relationship('DoctorAvailability', backref='doctor', lazy=True)
+    # 1:N  Doctor -> Appointments (cascade='all' without delete-orphan: Patient is the sole
+    #   delete-orphan owner of Appointment; Doctor just participates in the delete chain)
+    appointments = db.relationship('Appointment', backref='doctor', lazy=True, cascade='all')
+    # 1:N  Doctor -> AvailabilitySlots (cascade deletes slots)
+    availability_slots = db.relationship('DoctorAvailability', backref='doctor', lazy=True, cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<Doctor {self.name} – {self.specialization}>'
@@ -97,8 +99,8 @@ class Patient(db.Model):
     created_at = db.Column(db.DateTime, default=db.func.now())
     updated_at = db.Column(db.DateTime, default=db.func.now(), onupdate=db.func.now())
 
-    # 1:N  Patient -> Appointments
-    appointments = db.relationship('Appointment', backref='patient', lazy=True)
+    # 1:N  Patient -> Appointments (cascade deletes appointments + their treatments)
+    appointments = db.relationship('Appointment', backref='patient', lazy=True, cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<Patient {self.name}>'
@@ -125,8 +127,8 @@ class Appointment(db.Model):
     created_at = db.Column(db.DateTime, default=db.func.now())
     updated_at = db.Column(db.DateTime, default=db.func.now(), onupdate=db.func.now())
 
-    # 1:1  Appointment -> Treatment
-    treatment = db.relationship('Treatment', backref='appointment', uselist=False, lazy=True)
+    # 1:1  Appointment -> Treatment (cascade deletes treatment when appointment is deleted)
+    treatment = db.relationship('Treatment', backref='appointment', uselist=False, lazy=True, cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<Appointment id={self.id} patient={self.patient_id} doctor={self.doctor_id}>'

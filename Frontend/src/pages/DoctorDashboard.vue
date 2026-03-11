@@ -25,6 +25,20 @@ const showAvailabilityModal = ref(false);
 const showTreatmentViewModal = ref(false);
 const selectedTreatmentView = ref(null);
 
+// Profile state
+const showProfileModal = ref(false);
+const profileLoading = ref(false);
+const profileError = ref('');
+const profileSuccess = ref('');
+const profileForm = ref({
+    contact: '',
+    email: '',
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+});
+const profileReadOnly = ref({ name: '', specialization: '', qualification: '', experience: '' });
+
 // Holds the full appointment object when Add Diagnosis is opened
 const treatmentAppointment = ref(null);
 
@@ -216,8 +230,69 @@ const viewPatientHistory = async (patientId) => {
     }
 };
 
-const openAvailabilityModal = () => {
-    const existing = dashboardData.value?.availability || [];
+const openProfileModal = async () => {
+    profileError.value = '';
+    profileSuccess.value = '';
+    profileForm.value = { contact: '', email: '', current_password: '', new_password: '', confirm_password: '' };
+    try {
+        const data = await userStore.fetchDoctorProfile();
+        profileReadOnly.value = {
+            name: data.name || '',
+            specialization: data.specialization || '',
+            qualification: data.qualification || '',
+            experience: data.experience || ''
+        };
+        profileForm.value.contact = data.contact || '';
+        profileForm.value.email = data.email || '';
+    } catch (e) {
+        profileError.value = 'Could not load profile data.';
+    }
+    showProfileModal.value = true;
+};
+
+const submitProfileUpdate = async () => {
+    profileError.value = '';
+    profileSuccess.value = '';
+
+    if (profileForm.value.new_password) {
+        if (profileForm.value.new_password.length < 8) {
+            profileError.value = 'New password must be at least 8 characters long.';
+            return;
+        }
+        if (profileForm.value.new_password !== profileForm.value.confirm_password) {
+            profileError.value = 'New password and confirm password do not match.';
+            return;
+        }
+        if (!profileForm.value.current_password) {
+            profileError.value = 'Please enter your current password to set a new one.';
+            return;
+        }
+    }
+
+    const payload = {};
+    if (profileForm.value.contact) payload.contact = profileForm.value.contact;
+    if (profileForm.value.email) payload.email = profileForm.value.email;
+    if (profileForm.value.new_password) {
+        payload.current_password = profileForm.value.current_password;
+        payload.new_password = profileForm.value.new_password;
+    }
+
+    profileLoading.value = true;
+    try {
+        const result = await userStore.updateDoctorProfile(payload);
+        profileSuccess.value = result.message || 'Profile updated successfully!';
+        profileForm.value.current_password = '';
+        profileForm.value.new_password = '';
+        profileForm.value.confirm_password = '';
+        await loadDashboardData();
+    } catch (e) {
+        profileError.value = e.message || 'Failed to update profile. Please try again.';
+    } finally {
+        profileLoading.value = false;
+    }
+};
+
+const openAvailabilityModal = () => {    const existing = dashboardData.value?.availability || [];
     const existingMap = {};
     for (const av of existing) {
         if (!existingMap[av.date]) existingMap[av.date] = { morning: false, evening: false };
@@ -383,6 +458,9 @@ onMounted(async () => {
                             <button @click="openAvailabilityModal" class="btn btn-outline-success rounded-3 p-2 m-2">
                                 <i class="bi bi-calendar-plus me-1"></i> Update Availability
                             </button>
+                            <button @click="openProfileModal" class="btn btn-outline-primary rounded-3 p-2 m-2">
+                                <i class="bi bi-person-circle me-1"></i> Edit Profile
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -400,6 +478,12 @@ onMounted(async () => {
                         <a class="nav-link" :class="activeSection === 'patients' ? 'active fw-semibold' : 'text-muted'"
                             href="#" @click.prevent="activeSection = 'patients'">
                             <i class="bi bi-people me-1"></i> My Patients
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" :class="activeSection === 'profile' ? 'active fw-semibold' : 'text-muted'"
+                            href="#" @click.prevent="openProfileModal">
+                            <i class="bi bi-person-circle me-1"></i> My Profile
                         </a>
                     </li>
                 </ul>
@@ -1021,6 +1105,118 @@ onMounted(async () => {
                     <div class="modal-footer border-0 px-4 pb-4">
                         <button type="button" class="btn btn-outline-secondary" @click="showTreatmentViewModal = false">
                             <i class="bi bi-x-circle me-1"></i>Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile Edit Modal -->
+        <div v-if="showProfileModal" class="modal d-block" tabindex="-1"
+            style="background: rgba(0,0,0,0.55)"
+            @click.self="showProfileModal = false">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content shadow-lg border-0 rounded-4">
+
+                    <!-- Header -->
+                    <div class="modal-header bg-primary text-white rounded-top-4">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-person-circle me-2"></i>Edit My Profile
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white"
+                            @click="showProfileModal = false"></button>
+                    </div>
+
+                    <!-- Body -->
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-person me-1 text-primary"></i> Full Name
+                                </label>
+                                <input type="text" class="form-control" :value="profileReadOnly.name" disabled />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-award me-1 text-primary"></i> Specialization
+                                </label>
+                                <input type="text" class="form-control" :value="profileReadOnly.specialization" disabled />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-mortarboard me-1 text-primary"></i> Qualification
+                                </label>
+                                <input type="text" class="form-control" :value="profileReadOnly.qualification" disabled />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-briefcase me-1 text-primary"></i> Experience (years)
+                                </label>
+                                <input type="text" class="form-control" :value="profileReadOnly.experience" disabled />
+                            </div>
+
+                            <div class="col-12"><hr class="my-1" /></div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-telephone me-1 text-primary"></i> Contact Number
+                                </label>
+                                <input type="text" class="form-control" v-model="profileForm.contact"
+                                    placeholder="10-digit mobile number" maxlength="10" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-envelope me-1 text-primary"></i> Email Address
+                                </label>
+                                <input type="email" class="form-control" v-model="profileForm.email"
+                                    placeholder="your@email.com" />
+                            </div>
+
+                            <div class="col-12"><hr class="my-1" /></div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-lock me-1 text-primary"></i> Current Password
+                                </label>
+                                <input type="password" class="form-control" v-model="profileForm.current_password"
+                                    placeholder="Enter current password" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-shield-lock me-1 text-primary"></i> New Password
+                                </label>
+                                <input type="password" class="form-control" v-model="profileForm.new_password"
+                                    placeholder="Min 8 characters" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-shield-check me-1 text-primary"></i> Confirm Password
+                                </label>
+                                <input type="password" class="form-control" v-model="profileForm.confirm_password"
+                                    placeholder="Repeat new password" />
+                            </div>
+                        </div>
+
+                        <!-- Feedback messages -->
+                        <div v-if="profileError" class="alert alert-danger mt-3 mb-0 py-2">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ profileError }}
+                        </div>
+                        <div v-if="profileSuccess" class="alert alert-success mt-3 mb-0 py-2">
+                            <i class="bi bi-check-circle me-1"></i>{{ profileSuccess }}
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="modal-footer border-0 px-4 pb-4">
+                        <button type="button" class="btn btn-outline-danger"
+                            @click="showProfileModal = false">
+                            <i class="bi bi-x-circle me-1"></i> Cancel
+                        </button>
+                        <button type="button" class="btn btn-outline-primary px-4" @click="submitProfileUpdate"
+                            :disabled="profileLoading">
+                            <span v-if="profileLoading" class="spinner-border spinner-border-sm me-1"></span>
+                            <i v-else class="bi bi-check-circle me-1"></i>
+                            {{ profileLoading ? 'Saving...' : 'Save Changes' }}
                         </button>
                     </div>
                 </div>

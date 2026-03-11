@@ -5,7 +5,8 @@ from flask_restful import Resource
 from flask_security import auth_required, current_user, roles_required, hash_password
 
 from database import db
-from models import Appointment, Doctor, Patient, Treatment, User
+from models import Appointment, Doctor, DoctorAvailability, Patient, Treatment, User
+from cache import cache
 from user_datastore import user_datastore
 from celery_tasks.email import doctor_login as send_doctor_login_email
 
@@ -104,7 +105,12 @@ class DoctorListResource(Resource):
         db.session.commit()
 
         try:
-            send_doctor_login_email.delay(new_doctor.id, "doctor123")
+            send_doctor_login_email.delay(
+                doctor_name=new_doctor.name,
+                username=new_user.username,
+                email=new_user.email,
+                password="doctor123",
+            )
         except Exception as e:
             print(f"Warning: Could not queue login email for doctor {new_doctor.id}: {e}")
 
@@ -199,11 +205,18 @@ class DoctorResource(Resource):
         if not doctor:
             return make_response(jsonify({"message": "Doctor not found!"}), 404)
 
-        user = User.query.get(doctor.user_id)
-        if user:
-            db.session.delete(user)
-        db.session.delete(doctor)
+        # Deleting the User triggers the full cascade chain:
+        #   User → Doctor → Appointments → Treatments
+        #   User → Doctor → DoctorAvailability
+        #   User → UserRole (via secondary, handled automatically)
+        db.session.delete(doctor.user)
         db.session.commit()
+
+        # Invalidate caches so patients no longer see this doctor
+        cache.delete(f"doctor_avail_{doctor_id}")
+        ver = cache.get("doctor_search_version") or 0
+        cache.set("doctor_search_version", ver + 1, timeout=86400)
+
         return make_response(jsonify({"message": "Doctor deleted successfully!"}), 200)
 
 
@@ -290,11 +303,21 @@ class PatientResource(Resource):
         if not patient:
             return make_response(jsonify({"message": "Patient not found!"}), 404)
 
-        user = User.query.get(patient.user_id)
-        if user:
-            db.session.delete(user)
-        db.session.delete(patient)
+        # Collect affected doctor IDs for cache busting before deletion
+        affected_doctor_ids = {a.doctor_id for a in patient.appointments}
+
+        # Deleting the User triggers the full cascade chain:
+        #   User → Patient → Appointments → Treatments
+        #   User → UserRole (via secondary, handled automatically)
+        db.session.delete(patient.user)
         db.session.commit()
+
+        # Bust doctor availability caches for every affected doctor
+        for doc_id in affected_doctor_ids:
+            cache.delete(f"doctor_avail_{doc_id}")
+        ver = cache.get("doctor_search_version") or 0
+        cache.set("doctor_search_version", ver + 1, timeout=86400)
+
         return make_response(jsonify({"message": "Patient deleted successfully!"}), 200)
 
 
@@ -314,13 +337,14 @@ class DashboardStatsResource(Resource):
     def get(self):
         doctors = Doctor.query.all()
         patients = Patient.query.all()
-        appointments = Appointment.query.filter_by(status="scheduled").all()
+        all_appointments = Appointment.query.all()
+        scheduled_appointments = [a for a in all_appointments if a.status == "scheduled"]
 
         result = {
             "patients_count": len(patients),
             "doctors_count": len(doctors),
             "active_doctors_count": sum(1 for d in doctors if d.status == "active"),
-            "total_appointments": len(appointments),
+            "total_appointments": len(all_appointments),
             "doctors": [
                 {
                     "id": d.id,
@@ -364,7 +388,7 @@ class DashboardStatsResource(Resource):
                     "time": a.appointment_datetime.strftime("%H:%M") if a.appointment_datetime else None,
                     "status": a.status,
                 }
-                for a in appointments
+                for a in scheduled_appointments
             ],
         }
 

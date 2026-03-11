@@ -65,6 +65,23 @@ const appointmentFilter = ref('all');
 const appointments = ref([]);
 const isLoadingAppointments = ref(false);
 
+// Treatment History state
+const treatmentHistory = ref([]);
+const isTreatmentHistoryLoading = ref(false);
+
+const loadTreatmentHistory = async () => {
+    if (treatmentHistory.value.length > 0) return; // already loaded
+    isTreatmentHistoryLoading.value = true;
+    try {
+        const data = await userStore.fetchPatientTreatmentHistory();
+        treatmentHistory.value = Array.isArray(data) ? data : [];
+    } catch (error) {
+        console.error('Failed to load treatment history:', error);
+    } finally {
+        isTreatmentHistoryLoading.value = false;
+    }
+};
+
 // CSV Export state
 const isExporting = ref(false);
 const exportStatus = ref(null);  // null | 'pending' | 'processing' | 'completed' | 'failed'
@@ -488,10 +505,10 @@ onMounted(async () => {
                             <div class="card-body p-4">
                                 <div class="d-flex align-items-center gap-3">
                                     <div>
-                                        <i class="bi bi-clock-history" style="font-size: 2.5rem;"></i>
+                                        <i class="bi bi-check-circle" style="font-size: 2.5rem;"></i>
                                     </div>
                                     <div>
-                                        <h6 class="card-title mb-1" style="font-size: 1rem;">Past Appointments</h6>
+                                        <h6 class="card-title mb-1" style="font-size: 1rem;">Completed Appointments</h6>
                                         <h2 class="card-text fw-bold mb-0" style="font-size: 2rem;">{{
                                             dashboardData.past_count }}</h2>
                                     </div>
@@ -530,6 +547,12 @@ onMounted(async () => {
                         <a class="nav-link" :class="activeSection === 'appointments' ? 'active fw-semibold' : 'text-muted'"
                             href="#" @click.prevent="activeSection = 'appointments'">
                             <i class="bi bi-calendar-check me-1"></i> Appointments
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" :class="activeSection === 'history' ? 'active fw-semibold' : 'text-muted'"
+                            href="#" @click.prevent="activeSection = 'history'; loadTreatmentHistory()">
+                            <i class="bi bi-clipboard2-pulse me-1"></i> Treatment History
                         </a>
                     </li>
                 </ul>
@@ -694,6 +717,125 @@ onMounted(async () => {
                             <button @click="openSearchModal(false)" class="btn btn-success rounded-3 px-4">
                                 <i class="bi bi-plus-circle me-2"></i> Book an Appointment
                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Treatment History -->
+                <div v-if="activeSection === 'history'" class="mb-4">
+                    <div class="card border-0 shadow">
+                        <div class="card-header bg-primary text-white border-0 p-4">
+                            <h5 class="m-0 fw-bold">
+                                <i class="bi bi-clipboard2-pulse me-2"></i>Treatment History
+                            </h5>
+                        </div>
+                        <div class="card-body p-4">
+
+                            <!-- Loading -->
+                            <div v-if="isTreatmentHistoryLoading" class="text-center py-5">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                            </div>
+
+                            <!-- Empty state -->
+                            <div v-else-if="treatmentHistory.length === 0" class="text-center py-5 text-muted">
+                                <i class="bi bi-clipboard-x" style="font-size:3rem;color:#d9d9d9;"></i>
+                                <p class="mt-3 fw-semibold">No appointment history found.</p>
+                                <p class="small">Your appointment and treatment details will appear here once booked.</p>
+                            </div>
+
+                            <!-- Records -->
+                            <div v-else>
+                                <h6 class="fw-bold mb-3">
+                                    <i class="bi bi-clock-history me-2 text-primary"></i>
+                                    Appointment History
+                                    <span class="badge border border-primary text-primary small ms-2">{{ treatmentHistory.length }}</span>
+                                </h6>
+
+                                <div v-for="(record, index) in treatmentHistory" :key="record.id" class="mb-4">
+                                    <!-- Header row -->
+                                    <div class="d-flex align-items-center mb-2 px-1">
+                                        <span class="badge border border-secondary text-secondary small me-2">#{{ index + 1 }}</span>
+                                        <span class="fw-semibold me-2">{{ record.appointment_date ? new Date(record.appointment_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' }}</span>
+                                        <span class="text-muted small">Dr. {{ record.doctor_name }} ({{ record.doctor_specialization }})</span>
+                                    </div>
+
+                                    <div class="row g-3">
+                                        <!-- Appointment Info -->
+                                        <div class="col-md-5">
+                                            <div class="card border-0 shadow-sm rounded-3 h-100">
+                                                <div class="card-body py-3 px-4">
+                                                    <h6 class="fw-bold text-primary mb-3" style="font-size:0.85rem;">
+                                                        <i class="bi bi-calendar2-check me-2"></i>Appointment
+                                                    </h6>
+                                                    <div class="row g-1 mb-1">
+                                                        <div class="col-5 text-muted small fw-semibold">Doctor</div>
+                                                        <div class="col-7 fw-semibold small">Dr. {{ record.doctor_name }}</div>
+                                                    </div>
+                                                    <div class="row g-1 mb-1">
+                                                        <div class="col-5 text-muted small fw-semibold">Specialization</div>
+                                                        <div class="col-7 fw-semibold small">{{ record.doctor_specialization }}</div>
+                                                    </div>
+                                                    <div class="row g-1 mb-1">
+                                                        <div class="col-5 text-muted small fw-semibold">Visit Type</div>
+                                                        <div class="col-7">
+                                                            <span class="badge border border-primary text-primary small">{{ record.visit_type || '—' }}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row g-1">
+                                                        <div class="col-5 text-muted small fw-semibold">Status</div>
+                                                        <div class="col-7">
+                                                            <span :class="['badge border small', record.status === 'completed' ? 'border-success text-success' : record.status === 'cancelled' ? 'border-danger text-danger' : 'border-primary text-primary']">
+                                                                {{ record.status }}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Treatment Info -->
+                                        <div class="col-md-7">
+                                            <div class="card border-0 shadow-sm rounded-3 h-100">
+                                                <div class="card-body py-3 px-4">
+                                                    <h6 class="fw-bold text-success mb-3" style="font-size:0.85rem;">
+                                                        <i class="bi bi-clipboard2-pulse me-2"></i>Treatment Information
+                                                    </h6>
+                                                    <div v-if="record.treatment">
+                                                        <div class="mb-2">
+                                                            <label class="text-muted small fw-semibold d-block">
+                                                                <i class="bi bi-clipboard2-pulse text-success me-1"></i>Diagnosis
+                                                            </label>
+                                                            <p class="mb-0 fw-semibold small">{{ record.treatment.diagnosis || '—' }}</p>
+                                                        </div>
+                                                        <hr class="my-2">
+                                                        <div class="mb-2">
+                                                            <label class="text-muted small fw-semibold d-block">
+                                                                <i class="bi bi-capsule text-success me-1"></i>Prescribed Medicines
+                                                            </label>
+                                                            <p class="mb-0 fw-semibold small">{{ record.treatment.prescription || '—' }}</p>
+                                                        </div>
+                                                        <hr class="my-2">
+                                                        <div>
+                                                            <label class="text-muted small fw-semibold d-block">
+                                                                <i class="bi bi-journal-text text-success me-1"></i>Treatment Notes
+                                                            </label>
+                                                            <p class="mb-0 fw-semibold small">{{ record.treatment.notes || '—' }}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div v-else class="text-muted small d-flex align-items-center h-100 py-3">
+                                                        <i class="bi bi-info-circle me-2"></i>No treatment details recorded for this appointment.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <hr v-if="index < treatmentHistory.length - 1" class="mt-4 opacity-25">
+                                </div>
+                            </div>
+
                         </div>
                     </div>
                 </div>
@@ -1042,9 +1184,9 @@ onMounted(async () => {
                                         </label>
                                         <select v-model="profileForm.gender" class="form-select" required>
                                             <option value="">Select Gender</option>
-                                            <option value="male">Male</option>
-                                            <option value="female">Female</option>
-                                            <option value="other">Other</option>
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
                                         </select>
                                     </div>
                                     <div class="col-md-6">

@@ -1,6 +1,6 @@
 from flask_restful import Resource
 from flask import request, jsonify
-from flask_security import auth_required, current_user
+from flask_security import auth_required, current_user, verify_password, hash_password
 from models import db, Doctor, Patient
 
 
@@ -92,6 +92,16 @@ class UserProfileResource(Resource):
             # Shared: username update
             if "username" in data:
                 current_user.username = data["username"]
+
+            # Password change — requires current password verification
+            if data.get("new_password"):
+                if not data.get("current_password"):
+                    return {"message": "Current password is required to change your password"}, 400
+                if not verify_password(data["current_password"], current_user.password):
+                    return {"message": "Current password is incorrect"}, 401
+                if len(data["new_password"]) < 8:
+                    return {"message": "New password must be at least 8 characters long"}, 400
+                current_user.password = hash_password(data["new_password"])
 
             db.session.commit()
             return {"message": "Profile updated successfully"}, 200

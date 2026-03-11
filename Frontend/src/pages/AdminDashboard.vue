@@ -396,53 +396,7 @@ async function handleDoctorUpdated() {
   }
 }
 
-// ── Edit Patient Modal ───────────────────────────────────────────────────────
-const showEditPatientModal = ref(false);
-const selectedPatient = ref(null);
-const editPatientForm = ref({});
 
-function openEditPatientModal(patient) {
-  selectedPatient.value = patient;
-  editPatientForm.value = {
-    name: patient.name || '',
-    age: patient.age || '',
-    gender: patient.gender || '',
-    contact: patient.contact || '',
-    email: patient.email || '',
-    username: patient.username || '',
-    password: ''
-  };
-  showEditPatientModal.value = true;
-}
-
-async function submitEditPatient() {
-  const patientData = {
-    name: editPatientForm.value.name,
-    age: parseInt(editPatientForm.value.age),
-    gender: editPatientForm.value.gender,
-    contact: editPatientForm.value.contact,
-    email: editPatientForm.value.email,
-    username: editPatientForm.value.username,
-    password: editPatientForm.value.password
-  };
-  try {
-    await userStore.updatePatient(selectedPatient.value.id, patientData);
-    alert('Patient updated successfully!');
-    showEditPatientModal.value = false;
-    await userStore.fetchAdminDashboardStats();
-  } catch (error) {
-    alert(`Error: ${error.message}`);
-  }
-}
-
-async function handlePatientUpdated() {
-  showEditPatientModal.value = false;
-  try {
-    await userStore.fetchAdminDashboardStats();
-  } catch (error) {
-    console.error('Failed to refresh after patient update:', error);
-  }
-}
 </script>
 
 <template>
@@ -802,10 +756,6 @@ async function handlePatientUpdated() {
                     <div class="col-md-4">
                       <div class="d-flex gap-2 flex-wrap">
 
-                        <button @click="openEditPatientModal(patient)" class="btn btn-outline-success btn-sm">
-                          <i class="bi bi-pencil"></i> Edit
-                        </button>
-
                         <button v-if="patient.status === 'active'" @click="handleBlacklistPatient(patient.id)"
                           class="btn btn-outline-warning btn-sm">
                           <i class="bi bi-lock"></i> Blacklist
@@ -820,7 +770,7 @@ async function handlePatientUpdated() {
                           <i class="bi bi-trash"></i> Delete
                         </button>
 
-                        <button @click="viewPatientHistory(patient.id)" class="btn btn-outline-dark btn-sm">
+                        <button @click="viewPatientHistory(patient.id)" class="btn btn-outline-success btn-sm">
                           <i class="bi bi-clock-history"></i> View History
                         </button>
 
@@ -1145,80 +1095,6 @@ async function handlePatientUpdated() {
               </button>
               <button type="submit" form="editDoctorForm" class="btn btn-outline-success">
                 <i class="bi bi-check-circle me-1"></i> Update Doctor
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Edit Patient Modal ────────────────────────────────────────────── -->
-      <div v-if="showEditPatientModal && selectedPatient" class="modal d-block" tabindex="-1"
-        style="background-color: rgba(0,0,0,0.55); backdrop-filter: blur(3px);"
-        @click.self="showEditPatientModal = false">
-        <div class="modal-dialog modal-dialog-scrollable">
-          <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-              <h5 class="modal-title fw-bold">
-                <i class="bi bi-pencil-square me-2"></i>Edit Patient
-              </h5>
-              <button type="button" class="btn-close btn-close-white" @click="showEditPatientModal = false"></button>
-            </div>
-            <div class="modal-body p-4">
-              <form id="editPatientForm" @submit.prevent="submitEditPatient">
-                <div class="row">
-                  <div class="col-md-6">
-                    <div class="mb-3">
-                      <label class="form-label">Full Name <span class="text-danger">*</span></label>
-                      <input type="text" class="form-control" v-model="editPatientForm.name" readonly required />
-                    </div>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="mb-3">
-                      <label class="form-label">Username <span class="text-danger">*</span></label>
-                      <input type="text" class="form-control" v-model="editPatientForm.username" required />
-                    </div>
-                  </div>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Email Address <span class="text-danger">*</span></label>
-                  <input type="email" class="form-control" v-model="editPatientForm.email" required />
-                </div>
-                <div class="row">
-                  <div class="col-md-6 mb-3">
-                    <label class="form-label">Age <span class="text-danger">*</span></label>
-                    <input type="number" class="form-control" v-model="editPatientForm.age" min="1" max="120"
-                      required />
-                  </div>
-                  <div class="col-md-6 mb-3">
-                    <label class="form-label">Gender <span class="text-danger">*</span></label>
-                    <select class="form-select" v-model="editPatientForm.gender" required>
-                      <option value="" disabled>Select</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Contact <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control" v-model="editPatientForm.contact" maxlength="10" required />
-                  <small class="text-muted">10-digit mobile number</small>
-                </div>
-
-                <div class="mb-3">
-                  <label class="form-label">Password</label>
-                  <input type="password" class="form-control" v-model="editPatientForm.password"
-                    placeholder="New Password" />
-                  <small class="text-muted">Leave blank to keep the existing password</small>
-                </div>
-              </form>
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-outline-danger" @click="showEditPatientModal = false">
-                <i class="bi bi-x-circle me-1"></i> Cancel
-              </button>
-              <button type="submit" form="editPatientForm" class="btn btn-outline-primary">
-                <i class="bi bi-check-circle me-1"></i> Update Patient
               </button>
             </div>
           </div>

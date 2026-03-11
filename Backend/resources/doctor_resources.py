@@ -4,6 +4,7 @@ from flask_security import auth_required, current_user, roles_required
 from models import db, Doctor, Patient, Appointment, Treatment, DoctorAvailability
 from datetime import datetime, timedelta, date, time
 from cache import cache
+from celery_tasks.email import diagnosis_update
 
 
 def get_ist_today():
@@ -176,8 +177,11 @@ class DoctorAvailabilityResource(Resource):
             db.session.add(availability)
             db.session.commit()
 
-            # Invalidate patient-facing availability cache
+            # Invalidate patient-facing caches
             cache.delete(f"doctor_avail_{doctor.id}")
+            # Bump search-cache version so patients see updated slot counts
+            ver = cache.get("doctor_search_version") or 0
+            cache.set("doctor_search_version", ver + 1, timeout=86400)
 
             return {"message": "Availability added successfully", "id": availability.id}, 201
         except Exception as e:
@@ -272,6 +276,10 @@ class TreatmentResource(Resource):
             appointment.status = 'completed'
             
             db.session.commit()
+
+            # Notify patient
+            diagnosis_update.delay(appointment_id)
+
             return {"message": "Treatment added successfully", "id": treatment.id}, 201
         except Exception as e:
             db.session.rollback()
@@ -300,6 +308,10 @@ class TreatmentResource(Resource):
                 treatment.notes = data['notes']
             
             db.session.commit()
+
+            # Notify patient of updated diagnosis
+            diagnosis_update.delay(treatment.appointment_id)
+
             return {"message": "Treatment updated successfully"}, 200
         except Exception as e:
             db.session.rollback()

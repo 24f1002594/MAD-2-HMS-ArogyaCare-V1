@@ -9,11 +9,16 @@ import csv
 import io
 
 
+def _ist_now():
+    """Return current datetime in IST (UTC+5:30)."""
+    return datetime.utcnow() + timedelta(hours=5, minutes=30)
+
+
 @shared_task
 def monthly_report():
     """Monthly Beat job — sends HTML activity report to every active doctor on the 1st of each month."""
     from app import mail
-    now = datetime.now()
+    now = _ist_now()
 
     # Report covers the PREVIOUS full calendar month
     # e.g. if Beat runs on Feb 1, we report Jan 1 00:00 → Jan 31 23:59:59
@@ -136,13 +141,12 @@ def patient_history_export(patient_id):
             t.appointment.appointment_datetime.strftime("%d %b %Y")
             if t.appointment and t.appointment.appointment_datetime else 'N/A'
         )
-        visit_type = t.appointment.visit_type if t.appointment else 'General'
         diagnosis = t.diagnosis or 'N/A'
         prescription = t.prescription or 'N/A'
         notes = t.notes or 'N/A'
         writer.writerow([idx, appt_date, doctor_name, department, diagnosis, prescription, notes])
 
-    attachment_name = f"treatment_history_{patient_id}_{datetime.now().strftime('%Y%m%d')}.csv"
+    attachment_name = f"treatment_history_{patient_id}_{_ist_now().strftime('%Y%m%d')}.csv"
 
     # Send email with in-memory CSV attachment
     content = f"""

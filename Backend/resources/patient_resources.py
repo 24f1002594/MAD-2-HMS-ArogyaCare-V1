@@ -12,7 +12,7 @@ from models import (
 )
 from datetime import datetime, timedelta
 from cache import cache
-from celery_tasks.email import booking_confirmation, booking_cancellation
+from celery_tasks.email import booking_confirmation, booking_cancellation, booking_reschedule
 from celery_tasks.reports import patient_history_export
 from celery.result import AsyncResult
 import hashlib
@@ -39,12 +39,13 @@ class DoctorSearchResource(Resource):
             search = request.args.get("search", "")
             specialization = request.args.get("specialization", "")
 
-            # Cache lookup
+            # Cache lookup (version-aware so availability changes bust the cache)
+            search_ver = cache.get("doctor_search_version") or 0
             params_key = json.dumps(
                 {"search": search, "specialization": specialization},
                 sort_keys=True
             )
-            cache_key = f"doctor_search_{hashlib.md5(params_key.encode()).hexdigest()}"
+            cache_key = f"doctor_search_v{search_ver}_{hashlib.md5(params_key.encode()).hexdigest()}"
             cached = cache.get(cache_key)
             if cached is not None:
                 return jsonify(cached)
@@ -181,6 +182,10 @@ class PatientAppointmentListResource(Resource):
             # Get doctor
             doctor = Doctor.query.get_or_404(doctor_id)
 
+            # Reject bookings with blacklisted / inactive doctors
+            if doctor.status != 'active':
+                return {"message": "This doctor is not currently available for appointments"}, 400
+
             # Check if the requested slot is already booked (not cancelled)
             existing = Appointment.query.filter(
                 Appointment.doctor_id == doctor_id,
@@ -205,6 +210,8 @@ class PatientAppointmentListResource(Resource):
 
             # Invalidate availability cache for this doctor
             cache.delete(f"doctor_avail_{doctor_id}")
+            ver = cache.get("doctor_search_version") or 0
+            cache.set("doctor_search_version", ver + 1, timeout=86400)
             booking_confirmation.delay(appointment.id)
 
             return {
@@ -295,8 +302,13 @@ class PatientAppointmentResource(Resource):
             appointment.appointment_datetime = new_datetime
             db.session.commit()
 
+            # Notify patient and doctor
+            booking_reschedule.delay(appointment.id)
+
             # Invalidate availability cache
             cache.delete(f"doctor_avail_{appointment.doctor_id}")
+            ver = cache.get("doctor_search_version") or 0
+            cache.set("doctor_search_version", ver + 1, timeout=86400)
             return {"message": "Appointment rescheduled successfully"}, 200
         except Exception as e:
             db.session.rollback()
@@ -324,6 +336,8 @@ class PatientAppointmentResource(Resource):
 
             # Invalidate availability cache so patients see freed slot
             cache.delete(f"doctor_avail_{appointment.doctor_id}")
+            ver = cache.get("doctor_search_version") or 0
+            cache.set("doctor_search_version", ver + 1, timeout=86400)
             booking_cancellation.delay(appointment.id)
             return {"message": "Appointment cancelled successfully"}, 200
         except Exception as e:
@@ -337,42 +351,39 @@ class PatientTreatmentHistoryResource(Resource):
     @auth_required("token")
     @roles_required("patient")
     def get(self):
-        """Get all treatments for logged-in patient"""
+        """Get all appointments with treatment details for logged-in patient"""
         try:
             patient = Patient.query.filter_by(user_id=current_user.id).first()
             if not patient:
                 return {"message": "Patient profile not found"}, 404
 
-            treatments = (
-                Treatment.query.filter_by(patient_id=patient.id)
-                .order_by(Treatment.created_at.desc())
+            appointments = (
+                Appointment.query.filter_by(patient_id=patient.id)
+                .order_by(Appointment.appointment_datetime.desc())
                 .all()
             )
 
-            return jsonify(
-                [
-                    {
-                        "id": t.id,
-                        "appointment_id": t.appointment_id,
-                        "appointment_date": (
-                            t.appointment.appointment_datetime.isoformat()
-                            if t.appointment
-                            else None
-                        ),
-                        "doctor_name": t.doctor.name if t.doctor else None,
-                        "doctor_specialization": (
-                            t.doctor.specialization if t.doctor else None
-                        ),
-                        "diagnosis": t.diagnosis,
-                        "prescription": t.prescription,
-                        "notes": t.notes,
-                        "created_at": (
-                            t.created_at.isoformat() if t.created_at else None
-                        ),
+            history = []
+            for apt in appointments:
+                item = {
+                    "id": apt.id,
+                    "appointment_date": apt.appointment_datetime.isoformat() if apt.appointment_datetime else None,
+                    "doctor_name": apt.doctor.name if apt.doctor else None,
+                    "doctor_specialization": apt.doctor.specialization if apt.doctor else None,
+                    "visit_type": apt.visit_type,
+                    "status": apt.status,
+                    "treatment": None,
+                }
+                if apt.treatment:
+                    item["treatment"] = {
+                        "id": apt.treatment.id,
+                        "diagnosis": apt.treatment.diagnosis,
+                        "prescription": apt.treatment.prescription,
+                        "notes": apt.treatment.notes,
                     }
-                    for t in treatments
-                ]
-            )
+                history.append(item)
+
+            return jsonify(history)
         except Exception as e:
             return {"message": f"Error fetching treatment history: {str(e)}"}, 500
 
@@ -406,13 +417,10 @@ class PatientDashboardStatsResource(Resource):
                 Appointment.status.in_(["scheduled", "confirmed"]),
             ).order_by(Appointment.appointment_datetime).all()
 
-            # Get past appointments
+            # Get completed appointments
             past_appointments = Appointment.query.filter(
                 Appointment.patient_id == patient.id,
-                db.or_(
-                    Appointment.appointment_datetime < today,
-                    Appointment.status.in_(["completed", "cancelled"]),
-                ),
+                Appointment.status == "completed",
             ).order_by(Appointment.appointment_datetime.desc()).all()
 
             # Get all unique specializations from active doctors

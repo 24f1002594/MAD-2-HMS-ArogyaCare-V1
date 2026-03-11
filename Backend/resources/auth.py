@@ -125,8 +125,8 @@ class RegisterUser(Resource):
         contact = data.get("contact") 
         password = data.get("password") 
 
-        if len(password) < 6:
-            result = {"message": "password must be at least 6 characters long!"}
+        if len(password) < 8:
+            result = {"message": "Password must be at least 8 characters long!"}
 
             return make_response(jsonify(result), 400)
 

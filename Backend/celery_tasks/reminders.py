@@ -2,15 +2,20 @@ from celery import shared_task
 from celery_tasks.email_template import get_email_template
 from flask_mail import Message
 from models import Appointment
-from datetime import date
+from datetime import datetime, timedelta
 from database import db
+
+
+def _ist_today():
+    """Return today's date in IST (UTC+5:30)."""
+    return (datetime.utcnow() + timedelta(hours=5, minutes=30)).date()
 
 
 @shared_task
 def daily_reminders():
     """Daily Beat job — sends appointment reminders to patients with same-day appointments."""
     from app import mail
-    today = date.today()
+    today = _ist_today()
 
     # Filter appointments whose datetime falls on today
     appts = Appointment.query.filter(
@@ -41,9 +46,9 @@ def daily_reminders():
 
         msg = Message(
             subject=f"Reminder: Your Visit on {today.strftime('%d %b %Y')}",
-            recipients=[patient_email]
+            recipients=[patient_email],
+            html=html
         )
-        msg.html = html
         mail.send(msg)
         sent += 1
 
