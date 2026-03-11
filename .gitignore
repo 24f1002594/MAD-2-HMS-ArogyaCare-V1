@@ -4,17 +4,54 @@ __pycache__/
 *.pyo
 *.pyd
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Virtual environment
+# Virtual environments and local credentials
 venv/
 env/
 .venv/
+.env/
+.env
+.env.*
+!.env.example
 
-# Flask / SQLite database files
+# Flask / SQLite local data
 instance/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+
+# Installed dependencies and build output
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+htmlcov/
+.coverage
+.coverage.*
+
+# Deployment tooling
+.vercel/
+
+# Generated output, reports, screenshots, exports, and runtime state
+output/
+outputs/
+reports/
+screenshots/
+generated-screenshots/
+Backend/exports/
+.playwright-mcp/
+*.log
+*.tmp
+*.bak
+dump.rdb
+*.rdb
+Backend/celerybeat-schedule*
 
 # IDE / OS
 .DS_Store

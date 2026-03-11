@@ -167,20 +167,6 @@ celery -A app.celery beat --loglevel=info
 
 ---
 
-## Default Credentials
-
-| Role | Username | Email | Password |
-|---|---|---|---|
-| Admin | `Admin` | admin@aarogyacare.in | `admin123` |
-| Doctor | `leela_patel` | leela.patel@aarogyacare.in | `leela123` |
-| Doctor | `krishna_kumar` | krishna.kumar@aarogyacare.in | `krishna123` |
-| Doctor | `priya_sharma` | priya.sharma@aarogyacare.in | `priya123` |
-| Patient | `arjun_patel` | arjun.patel@gmail.com | `arjun123` |
-| Patient | `vikram_singh` | vikram.singh@gmail.com | `vikram123` |
-| Patient | `nikita_singh` | nikita.singh@gmail.com | `nikita123` |
-
----
-
 ## API Overview
 
 All API routes are prefixed with `/hms`.
